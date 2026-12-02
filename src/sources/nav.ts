@@ -42,7 +42,7 @@ export class NavFeedSource implements JobSource {
     this.baseUrl = opts.baseUrl ?? 'https://pam-stilling-feed.nav.no';
     this.fetchFn = opts.fetchFn ?? fetch;
     this.explicitToken = opts.token;
-    this.lookbackDays = opts.lookbackDays ?? 3;
+    this.lookbackDays = opts.lookbackDays ?? 1;
     this.maxPages = opts.maxPages ?? 50;
     this.maxFetches = opts.maxFetches ?? 400;
   }
@@ -124,38 +124,54 @@ export class NavFeedSource implements JobSource {
    * the full ad's real status, and whether the full ad actually carries a
    * description — so we can see whether (active) ads return content with this token.
    */
-  async debugSamples(query?: string, n = 6): Promise<any> {
+  async debugSamples(query?: string, want = 6): Promise<any> {
     const token = await this.token();
-    const res = await this.fetchFn(`${this.baseUrl}/api/v1/feed`, {
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${token}`,
-        'If-Modified-Since': new Date(Date.now() - this.lookbackDays * 86_400_000).toUTCString(),
-      },
-    });
-    if (!res.ok) throw new Error(`NAV feed request failed (${res.status})`);
-    const data = (await res.json()) as any;
     const q = query?.toLowerCase();
-    const items: any[] = (data.items ?? []).filter((it: any) => !q || String(it.title ?? '').toLowerCase().includes(q));
-
     const samples: any[] = [];
-    for (const it of items.slice(0, n)) {
-      const fe = it._feed_entry ?? {};
-      const row: any = { uuid: fe.uuid ?? it.id, title: it.title, listStatus: fe.status, url: it.url };
-      if (it.url) {
+    let activeFound = 0;
+    let checked = 0;
+
+    let path = '/api/v1/feed';
+    let headers: Record<string, string> = {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+      'If-Modified-Since': new Date(Date.now() - this.lookbackDays * 86_400_000).toUTCString(),
+    };
+
+    for (let page = 0; page < this.maxPages && activeFound < want && checked < 120; page++) {
+      const res = await this.fetchFn(`${this.baseUrl}${path}`, { headers });
+      if (res.status === 304) break;
+      if (!res.ok) throw new Error(`NAV feed request failed (${res.status})`);
+      const data = (await res.json()) as any;
+
+      for (const it of data.items ?? []) {
+        if (activeFound >= want || checked >= 120) break;
+        const fe = it._feed_entry ?? {};
+        if (q && !String(it.title ?? '').toLowerCase().includes(q)) continue;
+        if (!it.url) continue;
+        checked++;
         try {
           const full = await this.fetchAd(it.url, token);
           const j = full?.json ?? {};
-          row.fullStatus = full?.status;
-          row.hasJson = !!full?.json;
-          row.hasDescription = !!j.description;
-          row.descriptionPreview = j.description ? stripHtml(String(j.description)).slice(0, 160) : null;
-          row.fullKeys = Object.keys(full ?? {});
-        } catch (e) { row.fetchError = String(e); }
+          const row = {
+            uuid: fe.uuid ?? it.id,
+            title: it.title,
+            listStatus: fe.status,
+            fullStatus: full?.status,
+            hasDescription: !!j.description,
+            descriptionPreview: j.description ? stripHtml(String(j.description)).slice(0, 160) : null,
+          };
+          if (full?.status === 'ACTIVE') { samples.push(row); activeFound++; }
+          else if (samples.filter((s) => s.fullStatus !== 'ACTIVE').length < 2) samples.push(row); // keep a little context
+        } catch (e) { samples.push({ title: it.title, fetchError: String(e) }); }
       }
-      samples.push(row);
+
+      if (!data.next_url) break;
+      path = data.next_url;
+      headers = { Accept: 'application/json', Authorization: `Bearer ${token}` };
     }
-    return { tokenPresent: !!token, count: samples.length, samples };
+
+    return { lookbackDays: this.lookbackDays, checked, activeFound, samples };
   }
 
   private async fetchAd(relUrl: string, token: string): Promise<any> {
