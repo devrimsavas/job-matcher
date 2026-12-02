@@ -1,0 +1,137 @@
+import express, { type Request, type Response } from 'express';
+import type { DetectedSkill, ScoredAd, SkillExtractor } from './core/types.js';
+import { RuleBasedExtractor } from './core/extractor.js';
+import { GeminiExtractor } from './core/geminiExtractor.js';
+import { match } from './core/matcher.js';
+import type { JobSource } from './core/types.js';
+import { NavFeedSource } from './sources/nav.js';
+import { dedupe } from './sources/dedupe.js';
+import { cacheGet, cacheKey, cacheSet } from './cache.js';
+import {
+  getSkills, getProfile, addSkill, updateSkill, deleteSkill, setProfile,
+} from './store.js';
+
+export function createServer() {
+  const app = express();
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.static('public'));
+
+  const geminiKey = process.env.GEMINI_API_KEY;
+
+  function pick(provider?: string): SkillExtractor {
+    // Built per request so new/edited skills take effect immediately.
+    if (provider === 'gemini') {
+      if (!geminiKey) throw new Error('Gemini provider not configured (set GEMINI_API_KEY)');
+      return new GeminiExtractor(geminiKey, undefined, getSkills());
+    }
+    return new RuleBasedExtractor(getSkills());
+  }
+
+  function pickSource(source?: string): JobSource {
+    switch (source) {
+      case 'nav':
+      case undefined:
+        return new NavFeedSource({ token: process.env.NAV_FEED_TOKEN });
+      default:
+        throw new Error(`unknown source "${source}"`);
+    }
+  }
+
+  async function extractCached(extractor: SkillExtractor, text: string): Promise<DetectedSkill[]> {
+    const key = cacheKey(extractor.name, text);
+    const hit = await cacheGet<DetectedSkill[]>(key);
+    if (hit) return hit;
+    const skills = await extractor.extract(text);
+    await cacheSet(key, skills);
+    return skills;
+  }
+
+  app.get('/health', (_req, res) => res.json({ ok: true }));
+
+  // --- skills (editable dictionary) ---
+  app.get('/skills', (_req, res) => res.json(getSkills()));
+  app.post('/skills', (req: Request, res: Response) => {
+    try { return res.status(201).json(addSkill(req.body)); }
+    catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+  app.put('/skills/:id', (req: Request, res: Response) => {
+    try { return res.json(updateSkill(String(req.params.id), req.body)); }
+    catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+  app.delete('/skills/:id', (req: Request, res: Response) => {
+    try { deleteSkill(String(req.params.id)); return res.status(204).end(); }
+    catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+
+  // --- profile ---
+  app.get('/profile', (_req, res) => res.json(getProfile()));
+  app.put('/profile', (req: Request, res: Response) => {
+    try { return res.json(setProfile(req.body ?? {})); }
+    catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+
+  // --- matching ---
+  app.post('/match', async (req: Request, res: Response) => {
+    const { text, company = '', title = '', url = '', provider } = req.body ?? {};
+    if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'text is required' });
+    try {
+      const detected = await extractCached(pick(provider), text);
+      const scored: ScoredAd = { company, title, url, result: match(detected, getProfile()) };
+      return res.json(scored);
+    } catch (e) {
+      return res.status(400).json({ error: (e as Error).message });
+    }
+  });
+
+  app.post('/match/batch', async (req: Request, res: Response) => {
+    const { ads, provider } = req.body ?? {};
+    if (!Array.isArray(ads)) return res.status(400).json({ error: 'ads must be an array' });
+    try {
+      const extractor = pick(provider);
+      const profile = getProfile();
+      const scored: ScoredAd[] = [];
+      for (const ad of ads) {
+        const detected = await extractCached(extractor, String(ad.text ?? ''));
+        scored.push({
+          company: ad.company ?? '', title: ad.title ?? '', url: ad.url ?? '',
+          result: match(detected, profile),
+        });
+      }
+      scored.sort((a, b) => b.result.score - a.result.score);
+      return res.json(scored);
+    } catch (e) {
+      return res.status(400).json({ error: (e as Error).message });
+    }
+  });
+
+  // Diagnostic: see the raw NAV feed item + full ad (to verify field names).
+  app.get('/debug/nav', async (req: Request, res: Response) => {
+    try {
+      const src = new NavFeedSource({ token: process.env.NAV_FEED_TOKEN });
+      return res.json(await src.rawSample(req.query.q ? String(req.query.q) : undefined));
+    } catch (e) {
+      return res.status(400).json({ error: (e as Error).message });
+    }
+  });
+
+  // Fetch recent ads from a source, score and rank them.
+  app.post('/fetch', async (req: Request, res: Response) => {
+    const { source, limit = 50, query, provider } = req.body ?? {};
+    try {
+      const ads = dedupe(await pickSource(source).fetchRecent(Number(limit) || 50, { query }));
+      const extractor = pick(provider);
+      const profile = getProfile();
+      const scored: ScoredAd[] = [];
+      for (const ad of ads) {
+        const detected = await extractCached(extractor, ad.text);
+        scored.push({ company: ad.company, title: ad.title, url: ad.url, result: match(detected, profile) });
+      }
+      scored.sort((a, b) => b.result.score - a.result.score);
+      return res.json(scored);
+    } catch (e) {
+      return res.status(400).json({ error: (e as Error).message });
+    }
+  });
+
+  return app;
+}

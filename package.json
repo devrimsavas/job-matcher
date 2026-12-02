@@ -1,0 +1,22 @@
+{
+  "name": "job-matcher",
+  "version": "1.0.0",
+  "description": "Match Norwegian job ads against your own skills and score the fit.",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "test": "tsx test/core.test.ts && tsx test/store.test.ts && tsx test/sources.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "redis": "^4.7.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

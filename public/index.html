@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Job Matcher</title>
+  <style>
+    :root { --bg:#0e1116; --panel:#161b22; --card:#11151c; --border:#2a3342; --text:#e6edf3; --muted:#8b98a9; --good:#4cc26a; --bad:#e06c75; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; }
+    .wrap { max-width:900px; margin:0 auto; padding:24px; }
+    h1 { font-size:1.4rem; margin:0 0 4px; }
+    .sub { color:var(--muted); font-size:.9rem; margin:0 0 20px; }
+    section { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:18px; }
+    h2 { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 12px; }
+    label { display:block; font-size:.8rem; color:var(--muted); margin:10px 0 4px; }
+    input, textarea, select { width:100%; background:var(--card); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:9px 11px; font:inherit; }
+    textarea { min-height:140px; resize:vertical; }
+    .row { display:flex; gap:10px; }
+    .row > * { flex:1; }
+    button { background:#2563eb; border:0; color:#fff; border-radius:8px; padding:10px 16px; cursor:pointer; font:inherit; font-weight:600; margin-top:12px; }
+    button.ghost { background:transparent; border:1px solid var(--border); color:var(--text); font-weight:400; }
+    .score { font-size:2.4rem; font-weight:800; }
+    .bars { display:flex; gap:20px; flex-wrap:wrap; margin-top:10px; }
+    .chip { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.82rem; margin:3px; border:1px solid var(--border); }
+    .chip.on { background:rgba(76,194,106,.15); border-color:var(--good); color:#bff0cf; }
+    .chip.toggle { cursor:pointer; }
+    .matched { color:var(--good); } .missing { color:var(--bad); }
+    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.88rem; }
+    th,td { text-align:left; padding:7px 8px; border-bottom:1px solid #1b2430; }
+    th { color:var(--muted); font-weight:500; }
+    .muted { color:var(--muted); font-size:.82rem; }
+    .err { color:var(--bad); font-size:.82rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Job Matcher</h1>
+    <p class="sub">Paste a job ad and see how well it fits your skills.</p>
+
+    <section>
+      <h2>Match a job ad</h2>
+      <div class="row">
+        <div><label>Company</label><input id="company" placeholder="Lindum AS" /></div>
+        <div><label>Title</label><input id="title" placeholder="Systemforvalter IT" /></div>
+      </div>
+      <label>Ad URL (optional)</label><input id="url" placeholder="https://arbeidsplassen.nav.no/..." />
+      <label>Ad text</label><textarea id="text" placeholder="Paste the full job ad text here..."></textarea>
+      <label>Extractor</label>
+      <select id="provider"><option value="rule-based">Rule-based (default)</option><option value="gemini">Gemini (AI, needs API key)</option></select>
+      <button onclick="runMatch()">Match</button>
+      <span id="matchErr" class="err"></span>
+      <div id="result"></div>
+    </section>
+
+    <section>
+      <h2>Fetch &amp; rank from a source</h2>
+      <div class="row">
+        <div><label>Source</label><select id="source"><option value="nav">NAV (arbeidsplassen)</option></select></div>
+        <div><label>How many</label><input id="limit" type="number" value="50" min="2" max="200" /></div>
+        <div><label>Keyword filter (optional)</label><input id="query" placeholder="fullstack" /></div>
+      </div>
+      <button onclick="fetchRank()">Fetch &amp; rank</button>
+      <span id="fetchErr" class="err"></span>
+      <div id="ranked"></div>
+    </section>
+
+    <section>
+      <h2>Your skills</h2>
+      <p class="muted">Click a skill to toggle whether you have it. Saved automatically.</p>
+      <div id="profileChips"></div>
+    </section>
+
+    <section>
+      <h2>Add a skill</h2>
+      <div class="row">
+        <div><label>Id</label><input id="sId" placeholder="rust" /></div>
+        <div><label>Label</label><input id="sLabel" placeholder="Rust" /></div>
+      </div>
+      <div class="row">
+        <div><label>Aliases (comma separated)</label><input id="sAliases" placeholder="rust, rust-lang" /></div>
+        <div><label>Group (optional)</label><input id="sGroup" placeholder="backend" /></div>
+      </div>
+      <button class="ghost" onclick="addSkill()">Add skill</button>
+      <span id="skillErr" class="err"></span>
+    </section>
+  </div>
+
+  <script>
+    let skills = [], profile = { skillIds: [] };
+
+    async function load() {
+      skills = await (await fetch('/skills')).json();
+      profile = await (await fetch('/profile')).json();
+      renderProfile();
+    }
+
+    function renderProfile() {
+      const have = new Set(profile.skillIds);
+      document.getElementById('profileChips').innerHTML = skills
+        .map(s => `<span class="chip toggle ${have.has(s.id) ? 'on' : ''}" onclick="toggle('${s.id}')">${s.label}</span>`)
+        .join('');
+    }
+
+    async function toggle(id) {
+      const have = new Set(profile.skillIds);
+      have.has(id) ? have.delete(id) : have.add(id);
+      profile = await (await fetch('/profile', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ skillIds: [...have] })
+      })).json();
+      renderProfile();
+    }
+
+    async function runMatch() {
+      document.getElementById('matchErr').textContent = '';
+      const body = {
+        company: company.value, title: title.value, url: url.value,
+        text: text.value, provider: provider.value
+      };
+      const res = await fetch('/match', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) { document.getElementById('matchErr').textContent = data.error || 'error'; return; }
+      renderResult(data);
+    }
+
+    function renderResult(a) {
+      const r = a.result;
+      const list = arr => arr.length ? arr.map(x => x.label).join(', ') : '—';
+      document.getElementById('result').innerHTML = `
+        <div class="bars">
+          <div><div class="muted">Match score</div><div class="score">${r.score}%</div></div>
+        </div>
+        <table>
+          <tr><th>Matched (you have)</th><td class="matched">${list(r.matched)}</td></tr>
+          <tr><th>Missing (you lack)</th><td class="missing">${list(r.missing)}</td></tr>
+          <tr><th>All detected</th><td>${list(r.detected)}</td></tr>
+        </table>`;
+    }
+
+    async function fetchRank() {
+      const err = document.getElementById('fetchErr');
+      const out = document.getElementById('ranked');
+      err.textContent = ''; out.innerHTML = '<p class="muted">Fetching…</p>';
+      const body = { source: source.value, limit: Number(limit.value) || 50, query: query.value || undefined };
+      const res = await fetch('/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'error'; return; }
+      if (!data.length) { out.innerHTML = '<p class="muted">No ads found.</p>'; return; }
+      out.innerHTML = `<table>
+        <tr><th>Score</th><th>Company</th><th>Title</th><th>Missing</th></tr>
+        ${data.map(a => `<tr>
+          <td><b>${a.result.score}%</b></td>
+          <td>${a.company || '—'}</td>
+          <td>${a.url ? `<a href="${a.url}" target="_blank" style="color:#6aa3e0">${a.title || '—'}</a>` : (a.title || '—')}</td>
+          <td class="missing">${a.result.missing.map(m => m.label).join(', ') || '—'}</td>
+        </tr>`).join('')}
+      </table>`;
+    }
+
+    async function addSkill() {
+      document.getElementById('skillErr').textContent = '';
+      const body = {
+        id: sId.value.trim(), label: sLabel.value.trim(),
+        aliases: sAliases.value.split(',').map(a => a.trim()).filter(Boolean),
+        group: sGroup.value.trim() || undefined
+      };
+      const res = await fetch('/skills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) { document.getElementById('skillErr').textContent = data.error || 'error'; return; }
+      sId.value = sLabel.value = sAliases.value = sGroup.value = '';
+      await load();
+    }
+
+    load();
+  </script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Profile, SkillDef } from './core/types.js';
+import { SKILLS } from './core/skills.js';
+import { defaultProfile } from './core/profile.js';
+
+// Persistent store for the skill dictionary and the user's profile. Seeded from
+// the defaults on first run, then editable at runtime and saved to disk, so the
+// dictionary grows over time instead of being hard-coded.
+
+const dir = process.env.DATA_DIR ?? './data';
+const skillsPath = join(dir, 'skills.json');
+const profilePath = join(dir, 'profile.json');
+
+let skills: SkillDef[] = [];
+let profile: Profile = { ...defaultProfile };
+
+function load<T>(path: string, fallback: T): T {
+  try {
+    if (existsSync(path)) return JSON.parse(readFileSync(path, 'utf8')) as T;
+  } catch { /* fall through to fallback */ }
+  return fallback;
+}
+
+export function initStore(): void {
+  mkdirSync(dir, { recursive: true });
+  skills = load<SkillDef[]>(skillsPath, SKILLS.map((s) => ({ ...s })));
+  profile = load<Profile>(profilePath, { ...defaultProfile });
+  saveSkills();
+  saveProfile();
+}
+
+function saveSkills(): void { writeFileSync(skillsPath, JSON.stringify(skills, null, 2)); }
+function saveProfile(): void { writeFileSync(profilePath, JSON.stringify(profile, null, 2)); }
+
+export const getSkills = (): SkillDef[] => skills;
+export const getProfile = (): Profile => profile;
+
+export function addSkill(def: SkillDef): SkillDef {
+  if (!def.id || !def.label || !Array.isArray(def.aliases) || def.aliases.length === 0)
+    throw new Error('skill needs id, label and at least one alias');
+  if (skills.some((s) => s.id === def.id)) throw new Error(`skill id "${def.id}" already exists`);
+  const clean: SkillDef = {
+    id: def.id, label: def.label,
+    aliases: def.aliases.map((a) => a.toLowerCase()),
+    group: def.group,
+  };
+  skills.push(clean);
+  saveSkills();
+  return clean;
+}
+
+export function updateSkill(id: string, patch: Partial<SkillDef>): SkillDef {
+  const s = skills.find((x) => x.id === id);
+  if (!s) throw new Error(`skill "${id}" not found`);
+  if (patch.label) s.label = patch.label;
+  if (patch.group !== undefined) s.group = patch.group;
+  if (Array.isArray(patch.aliases) && patch.aliases.length) s.aliases = patch.aliases.map((a) => a.toLowerCase());
+  saveSkills();
+  return s;
+}
+
+export function deleteSkill(id: string): void {
+  const before = skills.length;
+  skills = skills.filter((s) => s.id !== id);
+  if (skills.length === before) throw new Error(`skill "${id}" not found`);
+  profile.skillIds = profile.skillIds.filter((sid) => sid !== id); // keep profile consistent
+  saveSkills();
+  saveProfile();
+}
+
+export function setProfile(p: Partial<Profile>): Profile {
+  if (!Array.isArray(p.skillIds)) throw new Error('skillIds must be an array');
+  profile = { name: typeof p.name === 'string' ? p.name : profile.name, skillIds: p.skillIds };
+  saveProfile();
+  return profile;
+}
