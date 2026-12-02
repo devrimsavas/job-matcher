@@ -108,7 +108,7 @@ export function createServer() {
   app.get('/debug/nav', async (req: Request, res: Response) => {
     try {
       const src = new NavFeedSource({ token: process.env.NAV_FEED_TOKEN });
-      return res.json(await src.rawSample(req.query.q ? String(req.query.q) : undefined));
+      return res.json(await src.debugSamples(req.query.q ? String(req.query.q) : undefined));
     } catch (e) {
       return res.status(400).json({ error: (e as Error).message });
     }

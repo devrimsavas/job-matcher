@@ -8,7 +8,7 @@ interface NavOptions {
   fetchFn?: FetchFn;
   lookbackDays?: number; // how far back to start in the change-feed
   maxPages?: number;
-  fetchFullText?: boolean; // fetch each ad's full description for accurate scoring
+  maxFetches?: number;   // cap on full-ad requests per call (safety)
 }
 
 // The feed list only carries a short summary; the real requirements live in the
@@ -35,7 +35,7 @@ export class NavFeedSource implements JobSource {
   private readonly explicitToken?: string;
   private readonly lookbackDays: number;
   private readonly maxPages: number;
-  private readonly fetchFullText: boolean;
+  private readonly maxFetches: number;
   private cachedToken?: string;
 
   constructor(opts: NavOptions = {}) {
@@ -44,7 +44,7 @@ export class NavFeedSource implements JobSource {
     this.explicitToken = opts.token;
     this.lookbackDays = opts.lookbackDays ?? 3;
     this.maxPages = opts.maxPages ?? 50;
-    this.fetchFullText = opts.fetchFullText ?? true;
+    this.maxFetches = opts.maxFetches ?? 400;
   }
 
   private async token(): Promise<string> {
@@ -63,9 +63,10 @@ export class NavFeedSource implements JobSource {
   async fetchRecent(limit: number, opts: { query?: string } = {}): Promise<JobAd[]> {
     const token = await this.token();
     const q = opts.query?.toLowerCase();
+    const ads: JobAd[] = [];
+    const seen = new Set<string>();
+    let fetches = 0;
 
-    // 1) page the feed and collect candidate entries (cheap: title + summary only)
-    const candidates: Array<{ uuid: string; title: string; company: string; summary: string; url?: string; modified?: string }> = [];
     let path = '/api/v1/feed';
     let headers: Record<string, string> = {
       Accept: 'application/json',
@@ -73,64 +74,57 @@ export class NavFeedSource implements JobSource {
       'If-Modified-Since': new Date(Date.now() - this.lookbackDays * 86_400_000).toUTCString(),
     };
 
-    for (let page = 0; page < this.maxPages && candidates.length < limit; page++) {
+    for (let page = 0; page < this.maxPages && ads.length < limit; page++) {
       const res = await this.fetchFn(`${this.baseUrl}${path}`, { headers });
       if (res.status === 304) break;
       if (!res.ok) throw new Error(`NAV feed request failed (${res.status})`);
       const data = (await res.json()) as any;
 
       for (const item of data.items ?? []) {
+        if (ads.length >= limit || fetches >= this.maxFetches) break;
         const fe = item._feed_entry ?? {};
-        if (fe.status && fe.status !== 'ACTIVE') continue;
-        const title: string = item.title ?? fe.title ?? '';
-        const summary: string = item.content_text || title;
-        if (q && !`${title} ${summary}`.toLowerCase().includes(q)) continue;
-        candidates.push({
-          uuid: fe.uuid ?? item.id,
-          title,
-          company: fe.businessName ?? '',
-          summary,
-          url: item.url,
-          modified: item.date_modified,
+        if (fe.status && fe.status !== 'ACTIVE') continue; // skip entries already marked inactive
+        const uuid: string = fe.uuid ?? item.id;
+        if (seen.has(uuid) || !item.url) continue;
+        const listTitle: string = item.title ?? fe.title ?? '';
+        // content_text is just a label ("Stillingsannonse"), so filter on the title.
+        if (q && !listTitle.toLowerCase().includes(q)) continue;
+
+        // The real text + current status only exist in the full ad; fetch it.
+        fetches++;
+        let full: any;
+        try { full = await this.fetchAd(item.url, token); } catch { continue; }
+        if (full?.status && full.status !== 'ACTIVE') continue; // deactivated since the feed event
+        const j = full?.json ?? {};
+        const text = j.description ? stripHtml(String(j.description)) : '';
+        if (!text) continue; // masked / no usable content
+
+        seen.add(uuid);
+        ads.push({
+          id: uuid,
+          source: 'nav',
+          company: j.employer?.name ?? fe.businessName ?? '',
+          title: j.title ?? listTitle,
+          url: `https://arbeidsplassen.nav.no/stillinger/stilling/${uuid}`,
+          text,
+          published: j.published ?? item.date_modified,
         });
-        if (candidates.length >= limit) break;
       }
 
-      if (!data.next_url) break;
+      if (!data.next_url || fetches >= this.maxFetches) break;
       path = data.next_url;
       headers = { Accept: 'application/json', Authorization: `Bearer ${token}` };
     }
 
-    // 2) for each candidate, pull the full ad text so scoring sees the real requirements
-    const ads: JobAd[] = [];
-    for (const c of candidates) {
-      let text = c.summary;
-      let company = c.company;
-      let published = c.modified;
-      if (this.fetchFullText && c.url) {
-        try {
-          const full = await this.fetchAd(c.url, token);
-          const j = full?.json ?? {};
-          if (j.description) text = stripHtml(String(j.description));
-          if (j.employer?.name) company = j.employer.name;
-          if (j.published) published = j.published;
-        } catch { /* keep the summary if the full ad can't be fetched */ }
-      }
-      ads.push({
-        id: c.uuid,
-        source: 'nav',
-        company,
-        title: c.title,
-        url: `https://arbeidsplassen.nav.no/stillinger/stilling/${c.uuid}`,
-        text,
-        published,
-      });
-    }
     return ads;
   }
 
-  /** Diagnostic: return the raw first (matching) feed item and its raw full ad. */
-  async rawSample(query?: string): Promise<{ feedItem: any; fullAd: any }> {
+  /**
+   * Diagnostic: for the first N title-matching feed entries, report the list status,
+   * the full ad's real status, and whether the full ad actually carries a
+   * description — so we can see whether (active) ads return content with this token.
+   */
+  async debugSamples(query?: string, n = 6): Promise<any> {
     const token = await this.token();
     const res = await this.fetchFn(`${this.baseUrl}/api/v1/feed`, {
       headers: {
@@ -142,20 +136,26 @@ export class NavFeedSource implements JobSource {
     if (!res.ok) throw new Error(`NAV feed request failed (${res.status})`);
     const data = (await res.json()) as any;
     const q = query?.toLowerCase();
-    const items: any[] = data.items ?? [];
-    const item =
-      items.find((it) => {
-        const fe = it._feed_entry ?? {};
-        const t = `${it.title ?? ''} ${it.content_text ?? ''}`.toLowerCase();
-        return (!fe.status || fe.status === 'ACTIVE') && (!q || t.includes(q));
-      }) ?? items[0] ?? null;
+    const items: any[] = (data.items ?? []).filter((it: any) => !q || String(it.title ?? '').toLowerCase().includes(q));
 
-    let fullAd: any = null;
-    if (item?.url) {
-      try { fullAd = await this.fetchAd(item.url, token); }
-      catch (e) { fullAd = { error: String(e) }; }
+    const samples: any[] = [];
+    for (const it of items.slice(0, n)) {
+      const fe = it._feed_entry ?? {};
+      const row: any = { uuid: fe.uuid ?? it.id, title: it.title, listStatus: fe.status, url: it.url };
+      if (it.url) {
+        try {
+          const full = await this.fetchAd(it.url, token);
+          const j = full?.json ?? {};
+          row.fullStatus = full?.status;
+          row.hasJson = !!full?.json;
+          row.hasDescription = !!j.description;
+          row.descriptionPreview = j.description ? stripHtml(String(j.description)).slice(0, 160) : null;
+          row.fullKeys = Object.keys(full ?? {});
+        } catch (e) { row.fetchError = String(e); }
+      }
+      samples.push(row);
     }
-    return { feedItem: item, fullAd };
+    return { tokenPresent: !!token, count: samples.length, samples };
   }
 
   private async fetchAd(relUrl: string, token: string): Promise<any> {
