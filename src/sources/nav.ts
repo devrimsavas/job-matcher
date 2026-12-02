@@ -9,6 +9,29 @@ interface NavOptions {
   lookbackDays?: number; // how far back to start in the change-feed
   maxPages?: number;
   maxFetches?: number;   // cap on full-ad requests per call (safety)
+  publicBaseUrl?: string;      // arbeidsplassen public site (for the page fallback)
+  publicPageFallback?: boolean; // if the feed ad has no text, read the public page
+}
+
+// Pull the ad body out of a Next.js page's embedded __NEXT_DATA__ JSON.
+function findDescription(data: unknown): string {
+  const keys = new Set(['description', 'adtext', 'freetext']);
+  let longest = '';
+  const visit = (v: unknown, key?: string): string | null => {
+    if (typeof v === 'string') {
+      if (key && keys.has(key.toLowerCase()) && v.length > 40) return v;
+      if (v.length > longest.length) longest = v;
+      return null;
+    }
+    if (Array.isArray(v)) {
+      for (const x of v) { const hit = visit(x); if (hit) return hit; }
+    } else if (v && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v)) { const hit = visit(x, k); if (hit) return hit; }
+    }
+    return null;
+  };
+  // Prefer a real "description" field; else fall back to the longest string (the ad body).
+  return visit(data) ?? (longest.length > 200 ? longest : '');
 }
 
 // The feed list only carries a short summary; the real requirements live in the
@@ -36,6 +59,8 @@ export class NavFeedSource implements JobSource {
   private readonly lookbackDays: number;
   private readonly maxPages: number;
   private readonly maxFetches: number;
+  private readonly publicBaseUrl: string;
+  private readonly publicPageFallback: boolean;
   private cachedToken?: string;
 
   constructor(opts: NavOptions = {}) {
@@ -45,6 +70,27 @@ export class NavFeedSource implements JobSource {
     this.lookbackDays = opts.lookbackDays ?? 1;
     this.maxPages = opts.maxPages ?? 50;
     this.maxFetches = opts.maxFetches ?? 400;
+    this.publicBaseUrl = opts.publicBaseUrl ?? 'https://arbeidsplassen.nav.no';
+    this.publicPageFallback = opts.publicPageFallback ?? true;
+  }
+
+  // Read the ad body from the public arbeidsplassen page (no token needed).
+  // Used when the feed token returns only metadata (the public test token does).
+  async fetchPublicAdText(uuid: string): Promise<string> {
+    try {
+      const res = await this.fetchFn(`${this.publicBaseUrl}/stillinger/stilling/${uuid}`, {
+        headers: { Accept: 'text/html' },
+      });
+      if (!res.ok) return '';
+      const html = await res.text();
+      const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+      if (m) {
+        try { const desc = findDescription(JSON.parse(m[1])); if (desc) return stripHtml(desc); } catch { /* ignore */ }
+      }
+      return '';
+    } catch {
+      return '';
+    }
   }
 
   private async token(): Promise<string> {
@@ -96,8 +142,10 @@ export class NavFeedSource implements JobSource {
         try { full = await this.fetchAd(item.url, token); } catch { continue; }
         if (full?.status && full.status !== 'ACTIVE') continue; // deactivated since the feed event
         const j = full?.json ?? {};
-        const text = j.description ? stripHtml(String(j.description)) : '';
-        if (!text) continue; // masked / no usable content
+        let text = j.description ? stripHtml(String(j.description)) : '';
+        // The public token returns no description — read the public ad page instead.
+        if (!text && this.publicPageFallback) text = await this.fetchPublicAdText(uuid);
+        if (!text) continue; // no usable content anywhere
 
         seen.add(uuid);
         ads.push({
@@ -161,6 +209,12 @@ export class NavFeedSource implements JobSource {
             hasDescription: !!j.description,
             descriptionPreview: j.description ? stripHtml(String(j.description)).slice(0, 160) : null,
           };
+          // Also probe the public page so we can see if the fallback yields text.
+          if (!row.hasDescription && full?.status === 'ACTIVE') {
+            const pub = await this.fetchPublicAdText(fe.uuid ?? it.id);
+            (row as any).publicPageTextLen = pub.length;
+            (row as any).publicPagePreview = pub.slice(0, 160) || null;
+          }
           if (full?.status === 'ACTIVE') { samples.push(row); activeFound++; }
           else if (samples.filter((s) => s.fullStatus !== 'ACTIVE').length < 2) samples.push(row); // keep a little context
         } catch (e) { samples.push({ title: it.title, fetchError: String(e) }); }
