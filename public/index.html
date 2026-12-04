@@ -100,28 +100,48 @@
       const mySkills = skills.filter(s => have.has(s.id)).map(s => s.label).join(', ') || '—';
       const names = arr => (arr && arr.length ? arr.map(x => x.label).join(', ') : '—');
       const kw = document.getElementById('query').value || 'all';
-      const rows = lastRanked.map(a => `<tr>
-        <td>${a.result.score}%</td>
-        <td>${esc(a.company) || '—'}</td>
-        <td>${esc(a.title) || '—'}</td>
-        <td>${esc(names(a.result.detected))}</td>
-        <td>${esc(names(a.result.matched))}</td>
-        <td>${esc(names(a.result.missing))}</td>
-      </tr>`).join('');
+      const rows = lastRanked.map((a, i) => {
+        const title = esc(a.title) || '—';
+        const titleCell = a.url
+          ? `<a href="${esc(a.url)}">${title}</a><div class="u">${esc(a.url)}</div>`
+          : title;
+        return `<tr${i % 2 ? ' class="alt"' : ''}>
+          <td class="sc">${a.result.score}%</td>
+          <td>${esc(a.company) || '—'}</td>
+          <td>${titleCell}</td>
+          <td>${esc(names(a.result.detected))}</td>
+          <td class="good">${esc(names(a.result.matched))}</td>
+          <td class="bad">${esc(names(a.result.missing))}</td>
+        </tr>`;
+      }).join('');
       const html = `<!doctype html><html><head><meta charset="utf-8"><title>Job match report</title>
-        <style>body{font-family:system-ui,sans-serif;color:#111;margin:24px}
-        h1{font-size:18px;margin:0 0 4px}.meta{color:#555;font-size:12px;margin:0 0 14px}
-        table{width:100%;border-collapse:collapse;font-size:12px}
-        th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}
-        th{background:#f0f0f0}</style></head><body>
+        <style>
+          *{box-sizing:border-box}
+          body{font-family:system-ui,-apple-system,sans-serif;color:#111;margin:28px;font-size:12px}
+          h1{font-size:19px;margin:0 0 2px}
+          .meta{color:#555;margin:0 0 16px;line-height:1.5}
+          .meta b{color:#111}
+          table{width:100%;border-collapse:collapse}
+          th,td{border:1px solid #d0d0d0;padding:7px 9px;text-align:left;vertical-align:top}
+          th{background:#f2f4f7;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:#444}
+          tr.alt td{background:#fafbfc}
+          td.sc{font-weight:700;white-space:nowrap}
+          td.good{color:#167c3a}
+          td.bad{color:#b4232c}
+          a{color:#1a5fb4;text-decoration:none}
+          .u{color:#888;font-size:9px;word-break:break-all;margin-top:2px}
+          tr{page-break-inside:avoid}
+          thead{display:table-header-group}
+          @media print{body{margin:12mm}}
+        </style></head><body>
         <h1>Job match report</h1>
-        <p class="meta">Keyword: ${esc(kw)} &nbsp;·&nbsp; Generated: ${esc(new Date().toLocaleString())}<br>Your skills: ${esc(mySkills)}</p>
-        <table><thead><tr><th>Score</th><th>Company</th><th>Title</th><th>Required by ad</th><th>You have</th><th>Missing</th></tr></thead>
+        <p class="meta"><b>Keyword:</b> ${esc(kw)} &nbsp;·&nbsp; <b>Generated:</b> ${esc(new Date().toLocaleString())} &nbsp;·&nbsp; <b>Ads:</b> ${lastRanked.length}<br><b>Your skills:</b> ${esc(mySkills)}</p>
+        <table><thead><tr><th>Score</th><th>Company</th><th>Title / link</th><th>Required by ad</th><th>You have</th><th>Missing</th></tr></thead>
         <tbody>${rows}</tbody></table></body></html>`;
       const w = window.open('', '_blank');
       if (!w) { alert('Allow pop-ups to export the PDF.'); return; }
       w.document.write(html); w.document.close(); w.focus();
-      setTimeout(() => w.print(), 300);
+      setTimeout(() => w.print(), 350);
     }
 
     async function load() {

@@ -17,6 +17,7 @@ export class GeminiExtractor implements SkillExtractor {
   private readonly skills: SkillDef[];
   private readonly apiKey: string;
   private readonly model: string;
+  private resolvedModel?: string;
 
   constructor(apiKey: string, model = process.env.GEMINI_MODEL ?? 'gemini-1.5-flash', skills: SkillDef[] = SKILLS) {
     if (!apiKey) throw new Error('GeminiExtractor needs an API key');
@@ -33,13 +34,14 @@ export class GeminiExtractor implements SkillExtractor {
       `Return ONLY a JSON array of short skill names as strings, e.g. ["C++","React","Docker"]. ` +
       `Nothing else.\n\nJOB AD:\n${text}`;
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
+    const model = await this.pickModel();
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${this.apiKey}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
     });
-    if (!res.ok) throw new Error(`Gemini request failed: ${res.status}`);
+    if (!res.ok) throw new Error(`Gemini request failed: ${res.status} (model ${model}) ${(await res.text()).slice(0, 180)}`);
 
     const data = (await res.json()) as any;
     const raw: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '[]';
@@ -65,6 +67,35 @@ export class GeminiExtractor implements SkillExtractor {
       out.push({ ...skill, matchedText: '(ai)' });
     }
     return out;
+  }
+
+  // Model names change over time, so a hard-coded one 404s. Ask the API which
+  // models this key can use for generateContent and pick one (preferring the
+  // configured model, then a "flash" model). Cached for the process.
+  private async pickModel(): Promise<string> {
+    if (this.resolvedModel) return this.resolvedModel;
+    const want = this.model.replace(/^models\//, '');
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${this.apiKey}`);
+      if (res.ok) {
+        const data = (await res.json()) as any;
+        const usable: string[] = (data.models ?? [])
+          .filter((m: any) => (m.supportedGenerationMethods ?? []).includes('generateContent'))
+          .map((m: any) => String(m.name).replace(/^models\//, ''));
+        if (usable.length) {
+          this.resolvedModel =
+            usable.find((n) => n === want) ??
+            usable.find((n) => n.includes('flash') && !n.includes('thinking')) ??
+            usable.find((n) => n.includes('flash')) ??
+            usable[0];
+          return this.resolvedModel;
+        }
+      }
+    } catch {
+      /* fall back to the configured name */
+    }
+    this.resolvedModel = want;
+    return want;
   }
 
   private parseNames(raw: string): string[] {
