@@ -1,60 +1,115 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Job Matcher</title>
   <style>
-    :root { --bg:#0e1116; --panel:#161b22; --card:#11151c; --border:#2a3342; --text:#e6edf3; --muted:#8b98a9; --good:#4cc26a; --bad:#e06c75; }
-    * { box-sizing: border-box; }
-    body { margin:0; background:var(--bg); color:var(--text); font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; }
-    .wrap { max-width:1080px; margin:0 auto; padding:24px; }
-    h1 { font-size:1.4rem; margin:0 0 4px; }
-    .sub { color:var(--muted); font-size:.9rem; margin:0 0 20px; }
-    section { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:18px; }
-    h2 { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 12px; }
-    label { display:block; font-size:.8rem; color:var(--muted); margin:10px 0 4px; }
-    input, textarea, select { width:100%; background:var(--card); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:9px 11px; font:inherit; }
-    textarea { min-height:140px; resize:vertical; }
-    .row { display:flex; gap:10px; }
-    .row > * { flex:1; }
-    button { background:#2563eb; border:0; color:#fff; border-radius:8px; padding:10px 16px; cursor:pointer; font:inherit; font-weight:600; margin-top:12px; }
-    button.ghost { background:transparent; border:1px solid var(--border); color:var(--text); font-weight:400; }
+    :root {
+      --bg:#0e1116; --bg2:#0b0e13; --panel:#161b22; --card:#11151c; --border:#2a3342;
+      --text:#e6edf3; --muted:#8b98a9; --accent:#3b82f6; --accent-2:#14b8a6;
+      --good:#4cc26a; --bad:#e06c75; --nav:rgba(13,17,23,.82); --shadow:0 1px 3px rgba(0,0,0,.4);
+    }
+    html[data-theme="light"] {
+      --bg:#eef2f7; --bg2:#e7edf4; --panel:#ffffff; --card:#f6f9fc; --border:#d9e1ec;
+      --text:#1b2430; --muted:#5a6b7d; --accent:#2563eb; --accent-2:#0d9488;
+      --good:#15803d; --bad:#c0392b; --nav:rgba(255,255,255,.85); --shadow:0 1px 3px rgba(20,40,80,.08);
+    }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; background:var(--bg); color:var(--text);
+      font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.5; }
+
+    /* nav */
+    nav { position:sticky; top:0; z-index:10; backdrop-filter:blur(10px);
+      background:var(--nav); border-bottom:1px solid var(--border); }
+    .nav-in { max-width:1120px; margin:0 auto; padding:12px 24px; display:flex; align-items:center; gap:18px; }
+    .brand { font-weight:800; font-size:1.05rem; letter-spacing:.2px; display:flex; align-items:center; gap:8px; }
+    .brand .dot { width:10px; height:10px; border-radius:3px; background:linear-gradient(135deg,var(--accent),var(--accent-2)); }
+    .nav-links { display:flex; gap:4px; margin-left:auto; align-items:center; }
+    .nav-links a { color:var(--muted); text-decoration:none; font-size:.9rem; padding:7px 12px; border-radius:8px; }
+    .nav-links a:hover { color:var(--text); background:color-mix(in srgb, var(--accent) 12%, transparent); }
+    .theme-btn { background:transparent; border:1px solid var(--border); color:var(--text);
+      border-radius:8px; width:38px; height:34px; cursor:pointer; font-size:1rem; margin-left:6px; }
+
+    /* hero */
+    .hero { max-width:1120px; margin:0 auto; padding:40px 24px 8px; }
+    .hero h1 { font-size:2rem; margin:0 0 8px; letter-spacing:-.5px; }
+    .hero h1 .grad { background:linear-gradient(135deg,var(--accent),var(--accent-2));
+      -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .hero p { color:var(--muted); margin:0; max-width:620px; }
+
+    .wrap { max-width:1120px; margin:0 auto; padding:16px 24px 40px; }
+    section.card { background:var(--panel); border:1px solid var(--border); border-radius:14px;
+      padding:20px; margin-bottom:20px; box-shadow:var(--shadow); }
+    h2 { font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted);
+      margin:0 0 14px; display:flex; align-items:center; gap:8px; }
+    h2 .tag { background:color-mix(in srgb, var(--accent) 16%, transparent); color:var(--accent);
+      border-radius:6px; padding:2px 8px; font-size:.68rem; letter-spacing:.04em; }
+
+    label { display:block; font-size:.78rem; color:var(--muted); margin:10px 0 4px; }
+    input, textarea, select { width:100%; background:var(--card); border:1px solid var(--border);
+      color:var(--text); border-radius:9px; padding:9px 11px; font:inherit; }
+    input:focus, textarea:focus, select:focus { outline:none; border-color:var(--accent); }
+    textarea { min-height:130px; resize:vertical; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; }
+    .row > * { flex:1; min-width:140px; }
+
+    button { background:var(--accent); border:0; color:#fff; border-radius:9px; padding:10px 18px;
+      cursor:pointer; font:inherit; font-weight:600; margin-top:14px; }
+    button:hover { filter:brightness(1.08); }
+    button.ghost { background:transparent; border:1px solid var(--border); color:var(--text); font-weight:500; margin-left:8px; }
+
     .score { font-size:2.4rem; font-weight:800; }
     .bars { display:flex; gap:20px; flex-wrap:wrap; margin-top:10px; }
-    .chip { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.82rem; margin:3px; border:1px solid var(--border); }
-    .chip.on { background:rgba(76,194,106,.15); border-color:var(--good); color:#bff0cf; }
-    .chip.toggle { cursor:pointer; }
+    .chip { display:inline-block; padding:5px 12px; border-radius:999px; font-size:.82rem; margin:3px;
+      border:1px solid var(--border); background:var(--card); }
+    .chip.on { background:color-mix(in srgb, var(--good) 18%, transparent); border-color:var(--good); color:var(--good); font-weight:600; }
+    .chip.toggle { cursor:pointer; user-select:none; }
+    .chip.toggle:hover { border-color:var(--accent); }
     .matched { color:var(--good); } .missing { color:var(--bad); }
-    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.88rem; }
-    th,td { text-align:left; padding:7px 8px; border-bottom:1px solid #1b2430; }
-    th { color:var(--muted); font-weight:500; }
+
+    .tablewrap { overflow-x:auto; margin-top:12px; }
+    table { width:100%; border-collapse:collapse; font-size:.88rem; }
+    th,td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+    th { color:var(--muted); font-weight:600; font-size:.74rem; text-transform:uppercase; letter-spacing:.03em; }
+    tbody tr:hover td { background:color-mix(in srgb, var(--accent) 6%, transparent); }
+    td a { color:var(--accent); text-decoration:none; }
+    td a:hover { text-decoration:underline; }
     .muted { color:var(--muted); font-size:.82rem; }
-    .err { color:var(--bad); font-size:.82rem; }
+    .err { color:var(--bad); font-size:.82rem; margin-left:8px; }
+
+    /* about */
+    .about-grid { display:flex; gap:24px; flex-wrap:wrap; }
+    .about-grid .bio { flex:2; min-width:260px; }
+    .about-grid .links { flex:1; min-width:180px; }
+    .about-grid a { color:var(--accent); text-decoration:none; display:inline-block; margin:4px 10px 4px 0; }
+
+    footer { border-top:1px solid var(--border); color:var(--muted); font-size:.82rem; }
+    .foot-in { max-width:1120px; margin:0 auto; padding:22px 24px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>Job Matcher</h1>
-    <p class="sub">Paste a job ad and see how well it fits your skills.</p>
-
-    <section>
-      <h2>Match a job ad</h2>
-      <div class="row">
-        <div><label>Company</label><input id="company" placeholder="Lindum AS" /></div>
-        <div><label>Title</label><input id="title" placeholder="Systemforvalter IT" /></div>
+  <nav>
+    <div class="nav-in">
+      <span class="brand"><span class="dot"></span> Job Matcher</span>
+      <div class="nav-links">
+        <a href="#top">Home</a>
+        <a href="#about">About developer</a>
+        <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle light/dark">☀️</button>
       </div>
-      <label>Ad URL (optional)</label><input id="url" placeholder="https://arbeidsplassen.nav.no/..." />
-      <label>Ad text</label><textarea id="text" placeholder="Paste the full job ad text here..."></textarea>
-      <label>Extractor</label>
-      <select id="provider"><option value="rule-based">Rule-based (default)</option><option value="gemini">Gemini (AI, needs API key)</option></select>
-      <button onclick="runMatch()">Match</button>
-      <span id="matchErr" class="err"></span>
-      <div id="result"></div>
-    </section>
+    </div>
+  </nav>
 
-    <section>
-      <h2>Fetch &amp; rank from a source</h2>
+  <div id="top" class="hero">
+    <h1>Find your <span class="grad">best-fit</span> jobs</h1>
+    <p>Pull recent Norwegian job ads, score them against your skills, and see exactly what each ad requires, what you have, and what's missing.</p>
+  </div>
+
+  <div class="wrap">
+    <!-- 1. The list first -->
+    <section class="card">
+      <h2>Fetch &amp; rank from a source <span class="tag">main</span></h2>
       <div class="row">
         <div><label>Source</label><select id="source"><option value="nav">NAV (arbeidsplassen)</option></select></div>
         <div><label>How many</label><input id="limit" type="number" value="50" min="2" max="200" /></div>
@@ -68,13 +123,30 @@
       <div id="ranked"></div>
     </section>
 
-    <section>
+    <!-- 2. Single ad -->
+    <section class="card">
+      <h2>Match a single job ad</h2>
+      <div class="row">
+        <div><label>Company</label><input id="company" placeholder="Lindum AS" /></div>
+        <div><label>Title</label><input id="title" placeholder="Systemforvalter IT" /></div>
+      </div>
+      <label>Ad URL (optional)</label><input id="url" placeholder="https://arbeidsplassen.nav.no/..." />
+      <label>Ad text</label><textarea id="text" placeholder="Paste the full job ad text here..."></textarea>
+      <label>Extractor</label>
+      <select id="provider"><option value="rule-based">Rule-based (default)</option><option value="gemini">Gemini (AI, needs API key)</option></select>
+      <button onclick="runMatch()">Match</button>
+      <span id="matchErr" class="err"></span>
+      <div id="result"></div>
+    </section>
+
+    <!-- 3. Skills -->
+    <section class="card">
       <h2>Your skills</h2>
       <p class="muted">Click a skill to toggle whether you have it. Saved automatically.</p>
       <div id="profileChips"></div>
     </section>
 
-    <section>
+    <section class="card">
       <h2>Add a skill</h2>
       <div class="row">
         <div><label>Id</label><input id="sId" placeholder="rust" /></div>
@@ -87,62 +159,54 @@
       <button class="ghost" onclick="addSkill()">Add skill</button>
       <span id="skillErr" class="err"></span>
     </section>
+
+    <!-- 4. About -->
+    <section class="card" id="about">
+      <h2>About the developer</h2>
+      <div class="about-grid">
+        <div class="bio">
+          <p>Fullstack developer working with Node/TypeScript, ASP.NET and Kotlin. This is a
+          personal tool built to speed up the job hunt — matching live job ads against my skills.</p>
+          <p class="muted">Edit this section with your own bio.</p>
+        </div>
+        <div class="links">
+          <label>Links</label>
+          <a href="#" target="_blank">GitHub</a>
+          <a href="#" target="_blank">LinkedIn</a>
+          <a href="#" target="_blank">Email</a>
+        </div>
+      </div>
+    </section>
   </div>
+
+  <footer>
+    <div class="foot-in">
+      <span>Job Matcher — personal job-search tool</span>
+      <span id="footYear"></span>
+    </div>
+  </footer>
 
   <script>
     let skills = [], profile = { skillIds: [] }, lastRanked = [];
 
     const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
-    function exportPdf() {
-      if (!lastRanked.length) { alert('Fetch & rank first.'); return; }
-      const have = new Set(profile.skillIds);
-      const mySkills = skills.filter(s => have.has(s.id)).map(s => s.label).join(', ') || '—';
-      const names = arr => (arr && arr.length ? arr.map(x => x.label).join(', ') : '—');
-      const kw = document.getElementById('query').value || 'all';
-      const rows = lastRanked.map((a, i) => {
-        const title = esc(a.title) || '—';
-        const titleCell = a.url
-          ? `<a href="${esc(a.url)}">${title}</a><div class="u">${esc(a.url)}</div>`
-          : title;
-        return `<tr${i % 2 ? ' class="alt"' : ''}>
-          <td class="sc">${a.result.score}%</td>
-          <td>${esc(a.company) || '—'}</td>
-          <td>${titleCell}</td>
-          <td>${esc(names(a.result.detected))}</td>
-          <td class="good">${esc(names(a.result.matched))}</td>
-          <td class="bad">${esc(names(a.result.missing))}</td>
-        </tr>`;
-      }).join('');
-      const html = `<!doctype html><html><head><meta charset="utf-8"><title>Job match report</title>
-        <style>
-          *{box-sizing:border-box}
-          body{font-family:system-ui,-apple-system,sans-serif;color:#111;margin:28px;font-size:12px}
-          h1{font-size:19px;margin:0 0 2px}
-          .meta{color:#555;margin:0 0 16px;line-height:1.5}
-          .meta b{color:#111}
-          table{width:100%;border-collapse:collapse}
-          th,td{border:1px solid #d0d0d0;padding:7px 9px;text-align:left;vertical-align:top}
-          th{background:#f2f4f7;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:#444}
-          tr.alt td{background:#fafbfc}
-          td.sc{font-weight:700;white-space:nowrap}
-          td.good{color:#167c3a}
-          td.bad{color:#b4232c}
-          a{color:#1a5fb4;text-decoration:none}
-          .u{color:#888;font-size:9px;word-break:break-all;margin-top:2px}
-          tr{page-break-inside:avoid}
-          thead{display:table-header-group}
-          @media print{body{margin:12mm}}
-        </style></head><body>
-        <h1>Job match report</h1>
-        <p class="meta"><b>Keyword:</b> ${esc(kw)} &nbsp;·&nbsp; <b>Generated:</b> ${esc(new Date().toLocaleString())} &nbsp;·&nbsp; <b>Ads:</b> ${lastRanked.length}<br><b>Your skills:</b> ${esc(mySkills)}</p>
-        <table><thead><tr><th>Score</th><th>Company</th><th>Title / link</th><th>Required by ad</th><th>You have</th><th>Missing</th></tr></thead>
-        <tbody>${rows}</tbody></table></body></html>`;
-      const w = window.open('', '_blank');
-      if (!w) { alert('Allow pop-ups to export the PDF.'); return; }
-      w.document.write(html); w.document.close(); w.focus();
-      setTimeout(() => w.print(), 350);
+    // --- theme ---
+    function setTheme(t) {
+      document.documentElement.dataset.theme = t;
+      try { localStorage.setItem('jm-theme', t); } catch {}
+      const b = document.getElementById('themeBtn');
+      if (b) b.textContent = t === 'light' ? '🌙' : '☀️';
     }
+    function toggleTheme() {
+      setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+    }
+    (function () {
+      let saved = 'dark';
+      try { saved = localStorage.getItem('jm-theme') || 'dark'; } catch {}
+      setTheme(saved);
+      document.getElementById('footYear').textContent = new Date().getFullYear();
+    })();
 
     async function load() {
       skills = await (await fetch('/skills')).json();
@@ -153,7 +217,7 @@
     function renderProfile() {
       const have = new Set(profile.skillIds);
       document.getElementById('profileChips').innerHTML = skills
-        .map(s => `<span class="chip toggle ${have.has(s.id) ? 'on' : ''}" onclick="toggle('${s.id}')">${s.label}</span>`)
+        .map(s => `<span class="chip toggle ${have.has(s.id) ? 'on' : ''}" onclick="toggle('${s.id}')">${esc(s.label)}</span>`)
         .join('');
     }
 
@@ -181,40 +245,45 @@
 
     function renderResult(a) {
       const r = a.result;
-      const list = arr => arr.length ? arr.map(x => x.label).join(', ') : '—';
+      const list = arr => arr.length ? arr.map(x => esc(x.label)).join(', ') : '—';
       document.getElementById('result').innerHTML = `
         <div class="bars">
           <div><div class="muted">Match score</div><div class="score">${r.score}%</div></div>
         </div>
-        <table>
-          <tr><th>Matched (you have)</th><td class="matched">${list(r.matched)}</td></tr>
-          <tr><th>Missing (you lack)</th><td class="missing">${list(r.missing)}</td></tr>
-          <tr><th>All detected</th><td>${list(r.detected)}</td></tr>
-        </table>`;
+        <div class="tablewrap"><table>
+          <tr><th>Required by ad</th><td>${list(r.detected)}</td></tr>
+          <tr><th>You have</th><td class="matched">${list(r.matched)}</td></tr>
+          <tr><th>Missing</th><td class="missing">${list(r.missing)}</td></tr>
+        </table></div>`;
     }
 
     async function fetchRank() {
       const err = document.getElementById('fetchErr');
       const out = document.getElementById('ranked');
       err.textContent = ''; out.innerHTML = '<p class="muted">Fetching…</p>';
-      const body = { source: source.value, limit: Number(limit.value) || 50, query: query.value || undefined, days: Number(document.getElementById('days').value) || undefined, provider: document.getElementById('fprovider').value };
+      const body = {
+        source: source.value, limit: Number(limit.value) || 50,
+        query: query.value || undefined,
+        days: Number(document.getElementById('days').value) || undefined,
+        provider: document.getElementById('fprovider').value
+      };
       const res = await fetch('/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await res.json();
       if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'error'; return; }
       lastRanked = data;
       if (!data.length) { out.innerHTML = '<p class="muted">No ads found.</p>'; return; }
-      const names = arr => (arr && arr.length ? arr.map(x => x.label).join(', ') : '—');
-      out.innerHTML = `<table>
+      const names = arr => (arr && arr.length ? arr.map(x => esc(x.label)).join(', ') : '—');
+      out.innerHTML = `<div class="tablewrap"><table>
         <tr><th>Score</th><th>Company</th><th>Title</th><th>Required by ad</th><th>You have</th><th>Missing</th></tr>
         ${data.map(a => `<tr>
           <td><b>${a.result.score}%</b></td>
-          <td>${a.company || '—'}</td>
-          <td>${a.url ? `<a href="${a.url}" target="_blank" style="color:#6aa3e0">${a.title || '—'}</a>` : (a.title || '—')}</td>
+          <td>${esc(a.company) || '—'}</td>
+          <td>${a.url ? `<a href="${esc(a.url)}" target="_blank">${esc(a.title) || '—'}</a>` : (esc(a.title) || '—')}</td>
           <td>${names(a.result.detected)}</td>
           <td class="matched">${names(a.result.matched)}</td>
           <td class="missing">${names(a.result.missing)}</td>
         </tr>`).join('')}
-      </table>`;
+      </table></div>`;
     }
 
     async function addSkill() {
