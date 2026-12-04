@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { createServer } from './server.js';
 import { initCache } from './cache.js';
 import { initStore } from './store.js';
