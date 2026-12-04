@@ -45,6 +45,35 @@ function stripHtml(html: string): string {
     .trim();
 }
 
+// The private feed entry carries the ad under `ad_content` (the public test
+// token returned `json`, which is what the old code read). `ad_content` may be
+// a JSON string or an already-parsed object, so handle both.
+function parseAdContent(full: any): any {
+  const raw = full?.ad_content ?? full?.json;
+  if (raw == null) return {};
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw); } catch { return {}; }
+  }
+  return typeof raw === 'object' ? raw : {};
+}
+
+function textFromObject(obj: any): string {
+  if (obj && typeof obj.description === 'string' && obj.description) return stripHtml(obj.description);
+  const d = findDescription(obj);
+  return d ? stripHtml(d) : '';
+}
+
+// Pull the plain-text ad body out of a full feed entry, whatever its shape.
+function extractAdText(full: any): string {
+  const raw = full?.ad_content ?? full?.json;
+  if (raw == null) return '';
+  if (typeof raw === 'string') {
+    try { return textFromObject(JSON.parse(raw)); } catch { return stripHtml(raw); }
+  }
+  if (typeof raw === 'object') return textFromObject(raw);
+  return '';
+}
+
 /**
  * Pulls recent vacancies from NAV's public job-vacancy feed (pam-stilling-feed).
  * The feed is a paginated change-feed, so we start near the present with
@@ -141,9 +170,9 @@ export class NavFeedSource implements JobSource {
         let full: any;
         try { full = await this.fetchAd(item.url, token); } catch { continue; }
         if (full?.status && full.status !== 'ACTIVE') continue; // deactivated since the feed event
-        const j = full?.json ?? {};
-        let text = j.description ? stripHtml(String(j.description)) : '';
-        // The public token returns no description — read the public ad page instead.
+        const content = parseAdContent(full);
+        let text = extractAdText(full);
+        // Safety net: if the entry carried no body, read the public ad page.
         if (!text && this.publicPageFallback) text = await this.fetchPublicAdText(uuid);
         if (!text) continue; // no usable content anywhere
 
@@ -151,11 +180,11 @@ export class NavFeedSource implements JobSource {
         ads.push({
           id: uuid,
           source: 'nav',
-          company: j.employer?.name ?? fe.businessName ?? '',
-          title: j.title ?? listTitle,
+          company: content.employer?.name ?? content.businessName ?? fe.businessName ?? '',
+          title: content.title ?? listTitle,
           url: `https://arbeidsplassen.nav.no/stillinger/stilling/${uuid}`,
           text,
-          published: j.published ?? item.date_modified,
+          published: content.published ?? item.date_modified,
         });
       }
 
@@ -202,16 +231,22 @@ export class NavFeedSource implements JobSource {
         checked++;
         try {
           const full = await this.fetchAd(it.url, token);
-          const j = full?.json ?? {};
+          const text = extractAdText(full);
           const row = {
             uuid: fe.uuid ?? it.id,
             title: it.title,
             listStatus: fe.status,
             fullStatus: full?.status,
-            hasDescription: !!j.description,
-            descriptionPreview: j.description ? stripHtml(String(j.description)).slice(0, 160) : null,
+            hasDescription: !!text,
+            descriptionPreview: text ? text.slice(0, 160) : null,
             fullKeys: Object.keys(full ?? {}),
-            jsonKeys: Object.keys(full?.json ?? {}),
+            adContentType: typeof full?.ad_content,
+            adContentPreview:
+              typeof full?.ad_content === 'string'
+                ? full.ad_content.slice(0, 200)
+                : full?.ad_content
+                  ? JSON.stringify(full.ad_content).slice(0, 200)
+                  : null,
           };
           // Also probe the public page so we can see if the fallback yields text.
           if (!row.hasDescription && full?.status === 'ACTIVE') {
