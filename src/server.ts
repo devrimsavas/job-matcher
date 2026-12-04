@@ -31,7 +31,11 @@ export function createServer() {
     switch (source) {
       case 'nav':
       case undefined:
-        return new NavFeedSource({ token: process.env.NAV_FEED_TOKEN });
+        return new NavFeedSource({
+          token: process.env.NAV_FEED_TOKEN,
+          lookbackDays: Number(process.env.NAV_LOOKBACK_DAYS) || 7,
+          maxPages: 120,
+        });
       default:
         throw new Error(`unknown source "${source}"`);
     }
@@ -107,7 +111,11 @@ export function createServer() {
   // Diagnostic: see the raw NAV feed item + full ad (to verify field names).
   app.get('/debug/nav', async (req: Request, res: Response) => {
     try {
-      const src = new NavFeedSource({ token: process.env.NAV_FEED_TOKEN });
+      const src = new NavFeedSource({
+          token: process.env.NAV_FEED_TOKEN,
+          lookbackDays: Number(process.env.NAV_LOOKBACK_DAYS) || 7,
+          maxPages: 120,
+        });
       return res.json(await src.debugSamples(req.query.q ? String(req.query.q) : undefined));
     } catch (e) {
       return res.status(400).json({ error: (e as Error).message });

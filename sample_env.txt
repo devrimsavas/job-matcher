@@ -1,6 +1,7 @@
 # Copy to .env and fill in as needed. All are optional.
 PORT=3000
 # NAV_FEED_TOKEN=your_private_token    # if unset, a public test token is fetched automatically
+# NAV_LOOKBACK_DAYS=7                   # how many days of ads to scan (default 7; raise for more results)
 # REDIS_URL=redis://localhost:6379     # enables caching of extraction results
 # GEMINI_API_KEY=your_key_here         # enables the optional AI extractor
 # GEMINI_MODEL=gemini-1.5-flash
