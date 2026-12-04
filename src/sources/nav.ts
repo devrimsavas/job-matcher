@@ -135,10 +135,11 @@ export class NavFeedSource implements JobSource {
     return this.cachedToken;
   }
 
-  async fetchRecent(limit: number, opts: { query?: string } = {}): Promise<JobAd[]> {
+  async fetchRecent(limit: number, opts: { query?: string; location?: string } = {}): Promise<JobAd[]> {
     const token = await this.token();
     // Comma-separated keywords: keep an ad if its title matches ANY of them.
     const terms = (opts.query ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+    const locTerms = (opts.location ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
     const ads: JobAd[] = [];
     const seen = new Set<string>();
     let fetches = 0;
@@ -178,12 +179,21 @@ export class NavFeedSource implements JobSource {
         if (!text && this.publicPageFallback) text = await this.fetchPublicAdText(uuid);
         if (!text) continue; // no usable content anywhere
 
+        // Location comes from the ad's workLocations[] (city / municipal / county).
+        const locs: any[] = Array.isArray(content.workLocations) ? content.workLocations : [];
+        if (locTerms.length) {
+          const hay = locs.map((w) => [w.city, w.municipal, w.county, w.address].filter(Boolean).join(' ')).join(' ').toLowerCase();
+          if (!locTerms.some((t) => hay.includes(t))) continue;
+        }
+        const location = [...new Set(locs.map((w) => w.city || w.municipal || w.county).filter(Boolean))].slice(0, 3).join(', ');
+
         seen.add(uuid);
         ads.push({
           id: uuid,
           source: 'nav',
           company: content.employer?.name ?? content.businessName ?? fe.businessName ?? '',
           title: content.title ?? listTitle,
+          location,
           url: `https://arbeidsplassen.nav.no/stillinger/stilling/${uuid}`,
           text,
           published: content.published ?? item.date_modified,

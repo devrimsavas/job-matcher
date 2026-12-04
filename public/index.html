@@ -80,6 +80,7 @@
     tbody tr:hover td { background:color-mix(in srgb, var(--accent) 6%, transparent); }
     td a { color:var(--accent); text-decoration:none; }
     td a:hover { text-decoration:underline; }
+    .loc { color:var(--muted); font-size:.78rem; margin-top:2px; }
     .muted { color:var(--muted); font-size:.82rem; }
     .err { color:var(--bad); font-size:.82rem; margin-left:8px; }
 
@@ -153,6 +154,7 @@
         <div><label>Source</label><select id="source"><option value="nav">NAV (arbeidsplassen)</option></select></div>
         <div><label>How many</label><input id="limit" type="number" value="50" min="2" max="200" /></div>
         <div><label>Keyword filter (comma = any)</label><input id="query" placeholder="backend, utvikler, fullstack" /></div>
+        <div><label>Location (comma = any)</label><input id="loc" placeholder="Drammen, Oslo" /></div>
         <div><label>Days back</label><input id="days" type="number" value="7" min="1" max="60" /></div>
         <div><label>Extractor</label><select id="fprovider"><option value="rule-based">Rule-based</option><option value="gemini">Gemini (AI)</option></select></div>
       </div>
@@ -275,7 +277,7 @@
           : title;
         return `<tr${i % 2 ? ' class="alt"' : ''}>
           <td class="sc">${a.result.score}%</td>
-          <td>${esc(a.company) || '—'}</td>
+          <td>${esc(a.company) || '—'}${a.location ? `<div class="u">📍 ${esc(a.location)}</div>` : ''}</td>
           <td>${titleCell}</td>
           <td>${esc(names(a.result.detected))}</td>
           <td class="good">${esc(names(a.result.matched))}</td>
@@ -384,6 +386,7 @@
         source: source.value, limit: Number(limit.value) || 50,
         query: query.value || undefined,
         days: Number(document.getElementById('days').value) || undefined,
+        location: document.getElementById('loc').value || undefined,
         provider: document.getElementById('fprovider').value
       };
       const res = await fetch('/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -391,18 +394,20 @@
       if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'error'; return; }
       lastRanked = data;
       const kw = document.getElementById('query').value.trim();
+      const locV = document.getElementById('loc').value.trim();
       const daysV = Number(document.getElementById('days').value) || 7;
       const ext = document.getElementById('fprovider').value;
+      const locBit = locV ? ` · 📍 <b>${esc(locV)}</b>` : '';
       const head = kw
-        ? `<div class="result-info">Filter: <b>${esc(kw)}</b> · ${data.length} ad(s) · last ${daysV} days · ${esc(ext)}</div>`
-        : `<div class="result-info warn">⚠ No keyword filter selected — showing all recent roles (${data.length}). Add a keyword like “backend, utvikler” to narrow it down.</div>`;
+        ? `<div class="result-info">Filter: <b>${esc(kw)}</b>${locBit} · ${data.length} ad(s) · last ${daysV} days · ${esc(ext)}</div>`
+        : `<div class="result-info warn">⚠ No keyword filter selected — showing all recent roles${locBit} (${data.length}). Add a keyword like “backend, utvikler” to narrow it down.</div>`;
       if (!data.length) { out.innerHTML = head + '<p class="muted">No ads found.</p>'; return; }
       const names = arr => (arr && arr.length ? arr.map(x => esc(x.label)).join(', ') : '—');
       out.innerHTML = head + `<div class="tablewrap"><table>
         <tr><th>Score</th><th>Company</th><th>Title</th><th>Required by ad</th><th>You have</th><th>Missing</th></tr>
         ${data.map(a => `<tr>
           <td><b>${a.result.score}%</b></td>
-          <td>${esc(a.company) || '—'}</td>
+          <td>${esc(a.company) || '—'}${a.location ? `<div class="loc">📍 ${esc(a.location)}</div>` : ''}</td>
           <td>${a.url ? `<a href="${esc(a.url)}" target="_blank">${esc(a.title) || '—'}</a>` : (esc(a.title) || '—')}</td>
           <td>${names(a.result.detected)}</td>
           <td class="matched">${names(a.result.matched)}</td>

@@ -39,6 +39,7 @@ export interface MatchResult {
 export interface ScoredAd {
   company: string;
   title: string;
+  location?: string;
   url: string;
   result: MatchResult;
 }
@@ -49,6 +50,7 @@ export interface JobAd {
   source: string;
   company: string;
   title: string;
+  location?: string;
   url: string;
   text: string;
   published?: string;
@@ -57,5 +59,5 @@ export interface JobAd {
 /** A source that can pull recent job ads. New sources plug in behind this. */
 export interface JobSource {
   readonly name: string;
-  fetchRecent(limit: number, opts?: { query?: string }): Promise<JobAd[]>;
+  fetchRecent(limit: number, opts?: { query?: string; location?: string }): Promise<JobAd[]>;
 }
