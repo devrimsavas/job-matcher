@@ -4,16 +4,20 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Job Matcher</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <style>
     :root {
       --bg:#0e1116; --bg2:#0b0e13; --panel:#161b22; --card:#11151c; --border:#2a3342;
       --text:#e6edf3; --muted:#8b98a9; --accent:#3b82f6; --accent-2:#14b8a6;
       --good:#4cc26a; --bad:#e06c75; --nav:rgba(13,17,23,.82); --shadow:0 1px 3px rgba(0,0,0,.4);
+      --footer-bg:transparent; --footer-fg:var(--muted); --footer-link:var(--accent);
     }
     html[data-theme="light"] {
-      --bg:#eef2f7; --bg2:#e7edf4; --panel:#ffffff; --card:#f6f9fc; --border:#d9e1ec;
-      --text:#1b2430; --muted:#5a6b7d; --accent:#2563eb; --accent-2:#0d9488;
-      --good:#15803d; --bad:#c0392b; --nav:rgba(255,255,255,.85); --shadow:0 1px 3px rgba(20,40,80,.08);
+      /* soft hospital palette (NovaMed-like): warm cream bg, navy text, teal accent, navy footer */
+      --bg:#f1eee7; --bg2:#eae6dd; --panel:#ffffff; --card:#faf8f3; --border:#e6e0d5;
+      --text:#213140; --muted:#6a7682; --accent:#15557f; --accent-2:#2a9d8f;
+      --good:#2f8f4e; --bad:#c0392b; --nav:rgba(255,255,255,.9); --shadow:0 1px 3px rgba(60,70,90,.08);
+      --footer-bg:#123a5a; --footer-fg:#c7d4e0; --footer-link:#8fd0c6;
     }
     * { box-sizing:border-box; }
     html { scroll-behavior:smooth; }
@@ -85,20 +89,36 @@
     .about-grid .links { flex:1; min-width:180px; }
     .about-grid a { color:var(--accent); text-decoration:none; display:inline-block; margin:4px 10px 4px 0; }
 
-    footer { border-top:1px solid var(--border); color:var(--muted); font-size:.82rem; }
+    footer { border-top:1px solid var(--border); color:var(--footer-fg); font-size:.82rem; background:var(--footer-bg); }
     .foot-in { max-width:1120px; margin:0 auto; padding:22px 24px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
-    footer a { color:var(--accent); text-decoration:none; }
+    footer a { color:var(--footer-link); text-decoration:none; }
     footer a:hover { text-decoration:underline; }
     .proj-link { color:var(--accent); text-decoration:none; font-weight:600; }
     .proj-link:hover { text-decoration:underline; }
+
+    /* how-it-works */
+    .how-grid { display:flex; gap:20px; flex-wrap:wrap; }
+    .how-col { flex:1; min-width:250px; background:var(--card); border:1px solid var(--border);
+      border-radius:12px; padding:22px; }
+    .how-ic { display:flex; justify-content:center; margin-bottom:8px; }
+    .how-col h3 { margin:2px 0 8px; font-size:1.05rem; text-align:center; }
+    .how-col p { color:var(--muted); font-size:.9rem; margin:0; }
+    .how-col em { font-style:normal; color:var(--text); background:color-mix(in srgb,var(--accent) 12%,transparent); padding:1px 5px; border-radius:4px; }
+    .ic-ai { color:var(--accent-2); }
+    .ic-rule { color:var(--muted); }
+    .brand-ic { border-radius:7px; display:block; }
   </style>
 </head>
 <body>
   <nav>
     <div class="nav-in">
-      <span class="brand"><span class="dot"></span> Job Matcher</span>
+      <span class="brand">
+        <svg class="brand-ic" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2563eb"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Job Matcher
+      </span>
       <div class="nav-links">
         <a href="#top">Home</a>
+        <a href="#how">How it works</a>
         <a href="#about">About</a>
         <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle light/dark">☀️</button>
       </div>
@@ -141,6 +161,49 @@
       <button onclick="runMatch()">Match</button>
       <span id="matchErr" class="err"></span>
       <div id="result"></div>
+    </section>
+
+    <!-- How it works -->
+    <section class="card" id="how">
+      <h2>How matching works</h2>
+      <div class="how-grid">
+        <div class="how-col">
+          <div class="how-ic ic-ai">
+            <svg width="72" height="72" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="32" cy="7" r="2.5" fill="currentColor" stroke="none"/>
+              <line x1="32" y1="9" x2="32" y2="15"/>
+              <rect x="14" y="15" width="36" height="30" rx="8"/>
+              <circle cx="24" cy="29" r="3.3" fill="currentColor" stroke="none"/>
+              <circle cx="40" cy="29" r="3.3" fill="currentColor" stroke="none"/>
+              <line x1="25" y1="38" x2="39" y2="38"/>
+              <line x1="10" y1="27" x2="10" y2="34"/>
+              <line x1="54" y1="27" x2="54" y2="34"/>
+              <line x1="22" y1="45" x2="22" y2="52"/>
+              <line x1="42" y1="45" x2="42" y2="52"/>
+            </svg>
+          </div>
+          <h3>AI assistant (Gemini)</h3>
+          <p>Reads the whole ad like a person and pulls out the real skills it asks for — including ones not in our list (C++, embedded, FPGA…). Most accurate; needs an API key and is slower, since it makes one call per ad.</p>
+        </div>
+        <div class="how-col">
+          <div class="how-ic ic-rule">
+            <svg width="72" height="72" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="32" cy="32" r="13"/>
+              <circle cx="32" cy="32" r="4" fill="currentColor" stroke="none"/>
+              <line x1="32" y1="6" x2="32" y2="13"/>
+              <line x1="32" y1="51" x2="32" y2="58"/>
+              <line x1="6" y1="32" x2="13" y2="32"/>
+              <line x1="51" y1="32" x2="58" y2="32"/>
+              <line x1="14" y1="14" x2="19" y2="19"/>
+              <line x1="45" y1="45" x2="50" y2="50"/>
+              <line x1="50" y1="14" x2="45" y2="19"/>
+              <line x1="19" y1="45" x2="14" y2="50"/>
+            </svg>
+          </div>
+          <h3>Rule-based</h3>
+          <p>Scans the ad against a fixed skill dictionary — the "rules." For each skill it looks for its aliases (e.g. <em>c#</em>, <em>.net</em>, <em>dotnet</em>) with word-boundary matching so stray words don't trigger. Instant, free and offline, but it only sees skills already in the dictionary — add missing ones under "Add a skill."</p>
+        </div>
+      </div>
     </section>
 
     <!-- 3. Skills -->
