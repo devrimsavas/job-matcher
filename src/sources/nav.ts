@@ -137,7 +137,8 @@ export class NavFeedSource implements JobSource {
 
   async fetchRecent(limit: number, opts: { query?: string } = {}): Promise<JobAd[]> {
     const token = await this.token();
-    const q = opts.query?.toLowerCase();
+    // Comma-separated keywords: keep an ad if its title matches ANY of them.
+    const terms = (opts.query ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
     const ads: JobAd[] = [];
     const seen = new Set<string>();
     let fetches = 0;
@@ -163,7 +164,7 @@ export class NavFeedSource implements JobSource {
         if (seen.has(uuid) || !item.url) continue;
         const listTitle: string = item.title ?? fe.title ?? '';
         // content_text is just a label ("Stillingsannonse"), so filter on the title.
-        if (q && !listTitle.toLowerCase().includes(q)) continue;
+        if (terms.length && !terms.some((t) => listTitle.toLowerCase().includes(t))) continue;
 
         // The real text + current status only exist in the full ad; fetch it.
         fetches++;
@@ -205,7 +206,7 @@ export class NavFeedSource implements JobSource {
     const token = await this.token();
     const tokenMode = this.explicitToken ? 'explicit (private from .env)' : 'public (auto-fetched)';
     const tokenLen = token.length;
-    const q = query?.toLowerCase();
+    const terms = (query ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
     const samples: any[] = [];
     let activeFound = 0;
     let checked = 0;
@@ -226,7 +227,7 @@ export class NavFeedSource implements JobSource {
       for (const it of data.items ?? []) {
         if (activeFound >= want || checked >= 120) break;
         const fe = it._feed_entry ?? {};
-        if (q && !String(it.title ?? '').toLowerCase().includes(q)) continue;
+        if (terms.length && !terms.some((t) => String(it.title ?? '').toLowerCase().includes(t))) continue;
         if (!it.url) continue;
         checked++;
         try {
