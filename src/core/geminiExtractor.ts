@@ -79,14 +79,20 @@ export class GeminiExtractor implements SkillExtractor {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${this.apiKey}`);
       if (res.ok) {
         const data = (await res.json()) as any;
+        // Exclude specialized models (TTS/image/audio/embedding/etc.) — they
+        // accept generateContent but not plain text output, which 400s.
+        const specialized = /(tts|image|audio|vision|embedding|aqa|live|learnlm)/;
+        const stable = (n: string) => !/preview|exp/.test(n);
         const usable: string[] = (data.models ?? [])
           .filter((m: any) => (m.supportedGenerationMethods ?? []).includes('generateContent'))
-          .map((m: any) => String(m.name).replace(/^models\//, ''));
+          .map((m: any) => String(m.name).replace(/^models\//, ''))
+          .filter((n: string) => !specialized.test(n));
         if (usable.length) {
           this.resolvedModel =
             usable.find((n) => n === want) ??
-            usable.find((n) => n.includes('flash') && !n.includes('thinking')) ??
+            usable.find((n) => n.includes('flash') && stable(n)) ??
             usable.find((n) => n.includes('flash')) ??
+            usable.find((n) => stable(n)) ??
             usable[0];
           return this.resolvedModel;
         }
