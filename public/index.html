@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="nb" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -133,56 +133,56 @@
         Job Matcher
       </span>
       <div class="nav-links">
-        <a href="#top">Home</a>
-        <a href="#how">How it works</a>
-        <a href="#about">About</a>
-        <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle light/dark">☀️</button>
+        <a href="#top">Hjem</a>
+        <a href="#how">Slik fungerer det</a>
+        <a href="#about">Om</a>
+        <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Bytt lyst/mørkt">☀️</button>
       </div>
     </div>
   </nav>
 
   <div id="top" class="hero">
-    <h1>Find your <span class="grad">best-fit</span> jobs</h1>
-    <p>Pull recent Norwegian job ads, score them against your skills, and see exactly what each ad requires, what you have, and what's missing.</p>
+    <h1>Finn jobbene som <span class="grad">passer deg</span></h1>
+    <p>Hent ferske norske stillingsannonser, poengsett dem mot ferdighetene dine, og se nøyaktig hva hver annonse krever, hva du har, og hva som mangler.</p>
   </div>
 
   <div class="wrap">
     <!-- 1. The list first -->
     <section class="card">
-      <h2>Fetch &amp; rank from a source <span class="tag">main</span></h2>
+      <h2>Hent og ranger fra en kilde <span class="tag">hoved</span></h2>
       <div class="row">
-        <div><label>Source</label><select id="source"><option value="nav">NAV (arbeidsplassen)</option></select></div>
-        <div><label>How many</label><input id="limit" type="number" value="50" min="2" max="200" /></div>
-        <div><label>Keyword filter (comma = any)</label><input id="query" placeholder="backend, utvikler, fullstack" /></div>
-        <div><label>Location (comma = any)</label><input id="loc" placeholder="Drammen, Oslo" /></div>
-        <div><label>Days back</label><input id="days" type="number" value="7" min="1" max="60" /></div>
-        <div><label>Extractor</label><select id="fprovider"><option value="rule-based">Rule-based</option><option value="gemini">Gemini (AI)</option></select></div>
+        <div><label>Kilde</label><select id="source"><option value="nav">NAV (arbeidsplassen)</option></select></div>
+        <div><label>Antall</label><input id="limit" type="number" value="50" min="2" max="200" /></div>
+        <div><label>Nøkkelord (komma = hvilket som helst)</label><input id="query" placeholder="backend, utvikler, fullstack" /></div>
+        <div><label>Sted (komma = hvilket som helst)</label><input id="loc" placeholder="Drammen, Oslo" /></div>
+        <div><label>Dager tilbake</label><input id="days" type="number" value="7" min="1" max="60" /></div>
+        <div><label>Analysemetode</label><select id="fprovider"><option value="rule-based">Regelbasert</option><option value="gemini">Gemini (KI)</option></select></div>
       </div>
-      <button onclick="fetchRank()">Fetch &amp; rank</button>
-      <button class="ghost" onclick="exportPdf()">Export PDF</button>
+      <button onclick="fetchRank()">Hent og ranger</button>
+      <button class="ghost" onclick="exportPdf()">Eksporter PDF</button>
       <span id="fetchErr" class="err"></span>
       <div id="ranked"></div>
     </section>
 
     <!-- 2. Single ad -->
     <section class="card">
-      <h2>Match a single job ad</h2>
+      <h2>Sjekk én enkelt annonse</h2>
       <div class="row">
-        <div><label>Company</label><input id="company" placeholder="Lindum AS" /></div>
-        <div><label>Title</label><input id="title" placeholder="Systemforvalter IT" /></div>
+        <div><label>Arbeidsgiver</label><input id="company" placeholder="Lindum AS" /></div>
+        <div><label>Tittel</label><input id="title" placeholder="Systemforvalter IT" /></div>
       </div>
-      <label>Ad URL (optional)</label><input id="url" placeholder="https://arbeidsplassen.nav.no/..." />
-      <label>Ad text</label><textarea id="text" placeholder="Paste the full job ad text here..."></textarea>
-      <label>Extractor</label>
-      <select id="provider"><option value="rule-based">Rule-based (default)</option><option value="gemini">Gemini (AI, needs API key)</option></select>
-      <button onclick="runMatch()">Match</button>
+      <label>Annonse-URL (valgfritt)</label><input id="url" placeholder="https://arbeidsplassen.nav.no/..." />
+      <label>Annonsetekst</label><textarea id="text" placeholder="Lim inn hele annonseteksten her …"></textarea>
+      <label>Analysemetode</label>
+      <select id="provider"><option value="rule-based">Regelbasert (standard)</option><option value="gemini">Gemini (KI, krever API-nøkkel)</option></select>
+      <button onclick="runMatch()">Analyser</button>
       <span id="matchErr" class="err"></span>
       <div id="result"></div>
     </section>
 
     <!-- How it works -->
     <section class="card" id="how">
-      <h2>How matching works</h2>
+      <h2>Slik fungerer matchingen</h2>
       <div class="how-grid">
         <div class="how-col">
           <div class="how-ic ic-ai">
@@ -199,8 +199,8 @@
               <line x1="42" y1="45" x2="42" y2="52"/>
             </svg>
           </div>
-          <h3>AI assistant (Gemini)</h3>
-          <p>Reads the whole ad like a person and pulls out the real skills it asks for — including ones not in our list (C++, embedded, FPGA…). Most accurate; needs an API key and is slower, since it makes one call per ad.</p>
+          <h3>KI-assistent (Gemini)</h3>
+          <p>Leser hele annonsen som et menneske og henter ut ferdighetene den faktisk krever — også dem som ikke er i listen vår (C++, embedded, FPGA …). Mest nøyaktig; krever API-nøkkel og er tregere, siden den gjør ett kall per annonse.</p>
         </div>
         <div class="how-col">
           <div class="how-ic ic-rule">
@@ -217,38 +217,38 @@
               <line x1="19" y1="45" x2="14" y2="50"/>
             </svg>
           </div>
-          <h3>Rule-based</h3>
-          <p>Scans the ad against a fixed skill dictionary — the "rules." For each skill it looks for its aliases (e.g. <em>c#</em>, <em>.net</em>, <em>dotnet</em>) with word-boundary matching so stray words don't trigger. Instant, free and offline, but it only sees skills already in the dictionary — add missing ones under "Add a skill."</p>
+          <h3>Regelbasert</h3>
+          <p>Skanner annonsen mot en fast ferdighetsordbok — «reglene». For hver ferdighet ser den etter aliasene (f.eks. <em>c#</em>, <em>.net</em>, <em>dotnet</em>) med ordgrensematching, slik at løse ord ikke gir treff. Umiddelbar, gratis og uten nett, men ser bare ferdigheter som allerede finnes i ordboken — legg til nye under «Legg til en ferdighet».</p>
         </div>
       </div>
     </section>
 
     <!-- 3. Skills -->
     <section class="card">
-      <h2>Your skills</h2>
-      <p class="muted">Click a skill to toggle whether you have it. Saved automatically.</p>
+      <h2>Dine ferdigheter</h2>
+      <p class="muted">Klikk på en ferdighet for å slå av/på om du har den. Lagres automatisk.</p>
       <div id="profileChips"></div>
     </section>
 
     <section class="card">
-      <h2>Add a skill</h2>
+      <h2>Legg til en ferdighet</h2>
       <div class="row">
         <div><label>Id</label><input id="sId" placeholder="rust" /></div>
-        <div><label>Label</label><input id="sLabel" placeholder="Rust" /></div>
+        <div><label>Navn</label><input id="sLabel" placeholder="Rust" /></div>
       </div>
       <div class="row">
-        <div><label>Aliases (comma separated)</label><input id="sAliases" placeholder="rust, rust-lang" /></div>
-        <div><label>Group (optional)</label><input id="sGroup" placeholder="backend" /></div>
+        <div><label>Aliaser (kommaseparert)</label><input id="sAliases" placeholder="rust, rust-lang" /></div>
+        <div><label>Gruppe (valgfritt)</label><input id="sGroup" placeholder="backend" /></div>
       </div>
-      <button class="ghost" onclick="addSkill()">Add skill</button>
+      <button class="ghost" onclick="addSkill()">Legg til</button>
       <span id="skillErr" class="err"></span>
     </section>
 
     <!-- 4. About -->
     <section class="card" id="about">
-      <h2>About</h2>
-      <p>A small tool I built for my own job search.</p>
-      <p><a class="proj-link" href="https://devrimdev.no" target="_blank">See my other projects &rarr;</a></p>
+      <h2>Om</h2>
+      <p>Et lite verktøy jeg har laget for mitt eget jobbsøk.</p>
+      <p><a class="proj-link" href="https://devrimdev.no" target="_blank">Se mine andre prosjekter &rarr;</a></p>
     </section>
   </div>
 
@@ -265,11 +265,11 @@
     const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
     function exportPdf() {
-      if (!lastRanked.length) { alert('Fetch & rank first.'); return; }
+      if (!lastRanked.length) { alert('Hent og ranger først.'); return; }
       const have = new Set(profile.skillIds);
       const mySkills = skills.filter(s => have.has(s.id)).map(s => s.label).join(', ') || '—';
       const names = arr => (arr && arr.length ? arr.map(x => x.label).join(', ') : '—');
-      const kw = document.getElementById('query').value || 'all';
+      const kw = document.getElementById('query').value || 'alle';
       const rows = lastRanked.map((a, i) => {
         const title = esc(a.title) || '—';
         const titleCell = a.url
@@ -284,7 +284,7 @@
           <td class="bad">${esc(names(a.result.missing))}</td>
         </tr>`;
       }).join('');
-      const html = `<!doctype html><html><head><meta charset="utf-8"><title>Job match report</title>
+      const html = `<!doctype html><html><head><meta charset="utf-8"><title>Jobbmatch-rapport</title>
         <style>
           *{box-sizing:border-box}
           body{font-family:system-ui,-apple-system,sans-serif;color:#111;margin:28px;font-size:12px}
@@ -301,12 +301,12 @@
           tr{page-break-inside:avoid}thead{display:table-header-group}
           @media print{body{margin:12mm}}
         </style></head><body>
-        <h1>Job match report</h1>
-        <p class="meta"><b>Keyword:</b> ${esc(kw)} &nbsp;·&nbsp; <b>Generated:</b> ${esc(new Date().toLocaleString())} &nbsp;·&nbsp; <b>Ads:</b> ${lastRanked.length}<br><b>Your skills:</b> ${esc(mySkills)}</p>
-        <table><thead><tr><th>Score</th><th>Company</th><th>Title / link</th><th>Required by ad</th><th>You have</th><th>Missing</th></tr></thead>
+        <h1>Jobbmatch-rapport</h1>
+        <p class="meta"><b>Nøkkelord:</b> ${esc(kw)} &nbsp;·&nbsp; <b>Generert:</b> ${esc(new Date().toLocaleString())} &nbsp;·&nbsp; <b>Annonser:</b> ${lastRanked.length}<br><b>Dine ferdigheter:</b> ${esc(mySkills)}</p>
+        <table><thead><tr><th>Poeng</th><th>Arbeidsgiver</th><th>Tittel / lenke</th><th>Kreves av annonsen</th><th>Du har</th><th>Mangler</th></tr></thead>
         <tbody>${rows}</tbody></table></body></html>`;
       const w = window.open('', '_blank');
-      if (!w) { alert('Allow pop-ups to export the PDF.'); return; }
+      if (!w) { alert('Tillat sprettoppvinduer for å eksportere PDF-en.'); return; }
       w.document.write(html); w.document.close(); w.focus();
       setTimeout(() => w.print(), 350);
     }
@@ -359,7 +359,7 @@
       };
       const res = await fetch('/match', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await res.json();
-      if (!res.ok) { document.getElementById('matchErr').textContent = data.error || 'error'; return; }
+      if (!res.ok) { document.getElementById('matchErr').textContent = data.error || 'feil'; return; }
       renderResult(data);
     }
 
@@ -368,12 +368,12 @@
       const list = arr => arr.length ? arr.map(x => esc(x.label)).join(', ') : '—';
       document.getElementById('result').innerHTML = `
         <div class="bars">
-          <div><div class="muted">Match score</div><div class="score">${r.score}%</div></div>
+          <div><div class="muted">Poengsum</div><div class="score">${r.score}%</div></div>
         </div>
         <div class="tablewrap"><table>
-          <tr><th>Required by ad</th><td>${list(r.detected)}</td></tr>
-          <tr><th>You have</th><td class="matched">${list(r.matched)}</td></tr>
-          <tr><th>Missing</th><td class="missing">${list(r.missing)}</td></tr>
+          <tr><th>Kreves av annonsen</th><td>${list(r.detected)}</td></tr>
+          <tr><th>Du har</th><td class="matched">${list(r.matched)}</td></tr>
+          <tr><th>Mangler</th><td class="missing">${list(r.missing)}</td></tr>
         </table></div>`;
     }
 
@@ -381,7 +381,7 @@
       const err = document.getElementById('fetchErr');
       const out = document.getElementById('ranked');
       err.textContent = '';
-      out.innerHTML = `<div class="loadbox"><div class="loadrow"><span class="spinner"></span> Loading job ads…</div><div class="bar"><div class="bar-ind"></div></div></div>`;
+      out.innerHTML = `<div class="loadbox"><div class="loadrow"><span class="spinner"></span> Laster inn stillinger …</div><div class="bar"><div class="bar-ind"></div></div></div>`;
       const body = {
         source: source.value, limit: Number(limit.value) || 50,
         query: query.value || undefined,
@@ -391,7 +391,7 @@
       };
       const res = await fetch('/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await res.json();
-      if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'error'; return; }
+      if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'feil'; return; }
       lastRanked = data;
       const kw = document.getElementById('query').value.trim();
       const locV = document.getElementById('loc').value.trim();
@@ -399,12 +399,12 @@
       const ext = document.getElementById('fprovider').value;
       const locBit = locV ? ` · 📍 <b>${esc(locV)}</b>` : '';
       const head = kw
-        ? `<div class="result-info">Filter: <b>${esc(kw)}</b>${locBit} · ${data.length} ad(s) · last ${daysV} days · ${esc(ext)}</div>`
-        : `<div class="result-info warn">⚠ No keyword filter selected — showing all recent roles${locBit} (${data.length}). Add a keyword like “backend, utvikler” to narrow it down.</div>`;
-      if (!data.length) { out.innerHTML = head + '<p class="muted">No ads found.</p>'; return; }
+        ? `<div class="result-info">Filter: <b>${esc(kw)}</b>${locBit} · ${data.length} annonser · siste ${daysV} dager · ${esc(ext)}</div>`
+        : `<div class="result-info warn">⚠ Ingen nøkkelord valgt — viser alle ferske stillinger${locBit} (${data.length}). Legg til et nøkkelord som «backend, utvikler» for å snevre inn.</div>`;
+      if (!data.length) { out.innerHTML = head + '<p class="muted">Ingen stillinger funnet.</p>'; return; }
       const names = arr => (arr && arr.length ? arr.map(x => esc(x.label)).join(', ') : '—');
       out.innerHTML = head + `<div class="tablewrap"><table>
-        <tr><th>Score</th><th>Company</th><th>Title</th><th>Required by ad</th><th>You have</th><th>Missing</th></tr>
+        <tr><th>Poeng</th><th>Arbeidsgiver</th><th>Tittel</th><th>Kreves av annonsen</th><th>Du har</th><th>Mangler</th></tr>
         ${data.map(a => `<tr>
           <td><b>${a.result.score}%</b></td>
           <td>${esc(a.company) || '—'}${a.location ? `<div class="loc">📍 ${esc(a.location)}</div>` : ''}</td>
@@ -425,7 +425,7 @@
       };
       const res = await fetch('/skills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await res.json();
-      if (!res.ok) { document.getElementById('skillErr').textContent = data.error || 'error'; return; }
+      if (!res.ok) { document.getElementById('skillErr').textContent = data.error || 'feil'; return; }
       sId.value = sLabel.value = sAliases.value = sGroup.value = '';
       await load();
     }
