@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Profile, SkillDef, SavedJob } from './core/types.js';
+import type { Profile, SkillDef, SavedJob, SavedSearch } from './core/types.js';
 import { SKILLS } from './core/skills.js';
 import { defaultProfile } from './core/profile.js';
 
@@ -12,10 +12,12 @@ const dir = process.env.DATA_DIR ?? './data';
 const skillsPath = join(dir, 'skills.json');
 const profilePath = join(dir, 'profile.json');
 const savedPath = join(dir, 'saved.json');
+const searchesPath = join(dir, 'searches.json');
 
 let skills: SkillDef[] = [];
 let profile: Profile = { ...defaultProfile };
 let saved: SavedJob[] = [];
+let searches: SavedSearch[] = [];
 
 function load<T>(path: string, fallback: T): T {
   try {
@@ -29,14 +31,17 @@ export function initStore(): void {
   skills = load<SkillDef[]>(skillsPath, SKILLS.map((s) => ({ ...s })));
   profile = load<Profile>(profilePath, { ...defaultProfile });
   saved = load<SavedJob[]>(savedPath, []);
+  searches = load<SavedSearch[]>(searchesPath, []);
   saveSkills();
   saveProfile();
   saveSaved();
+  saveSearches();
 }
 
 function saveSkills(): void { writeFileSync(skillsPath, JSON.stringify(skills, null, 2)); }
 function saveProfile(): void { writeFileSync(profilePath, JSON.stringify(profile, null, 2)); }
 function saveSaved(): void { writeFileSync(savedPath, JSON.stringify(saved, null, 2)); }
+function saveSearches(): void { writeFileSync(searchesPath, JSON.stringify(searches, null, 2)); }
 
 export const getSkills = (): SkillDef[] => skills;
 export const getProfile = (): Profile => profile;
@@ -106,4 +111,28 @@ export function removeSaved(id: string): void {
   saved = saved.filter((s) => s.id !== id);
   if (saved.length === before) throw new Error(`saved job "${id}" not found`);
   saveSaved();
+}
+
+// --- saved searches ---
+export const getSearches = (): SavedSearch[] => searches;
+
+export function addSearch(s: Partial<SavedSearch>): SavedSearch {
+  const clean: SavedSearch = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    name: s.name || s.query || 'Søk',
+    query: s.query, location: s.location, category: s.category,
+    days: typeof s.days === 'number' ? s.days : undefined,
+    provider: s.provider,
+    createdAt: new Date().toISOString(),
+  };
+  searches = [clean, ...searches];
+  saveSearches();
+  return clean;
+}
+
+export function removeSearch(id: string): void {
+  const before = searches.length;
+  searches = searches.filter((s) => s.id !== id);
+  if (searches.length === before) throw new Error(`search "${id}" not found`);
+  saveSearches();
 }

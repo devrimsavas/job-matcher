@@ -10,6 +10,7 @@ import { cacheGet, cacheKey, cacheSet } from './cache.js';
 import {
   getSkills, getProfile, addSkill, updateSkill, deleteSkill, setProfile,
   getSaved, addSaved, removeSaved,
+  getSearches, addSearch, removeSearch,
 } from './store.js';
 
 export function createServer() {
@@ -76,6 +77,17 @@ export function createServer() {
   });
   app.delete('/saved/:id', (req: Request, res: Response) => {
     try { removeSaved(String(req.params.id)); return res.status(204).end(); }
+    catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+
+  // --- saved searches ---
+  app.get('/searches', (_req, res) => res.json(getSearches()));
+  app.post('/searches', (req: Request, res: Response) => {
+    try { return res.status(201).json(addSearch(req.body ?? {})); }
+    catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+  app.delete('/searches/:id', (req: Request, res: Response) => {
+    try { removeSearch(String(req.params.id)); return res.status(204).end(); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
 

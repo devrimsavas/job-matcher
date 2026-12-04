@@ -80,6 +80,18 @@ export interface SavedJob {
   savedAt: string;
 }
 
+/** A saved filter the user can re-run (and later: get alerts for). */
+export interface SavedSearch {
+  id: string;
+  name?: string;
+  query?: string;
+  location?: string;
+  category?: string;
+  days?: number;
+  provider?: string;
+  createdAt: string;
+}
+
 /** A source that can pull recent job ads. New sources plug in behind this. */
 export interface JobSource {
   readonly name: string;
