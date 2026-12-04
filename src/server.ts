@@ -9,6 +9,7 @@ import { dedupe } from './sources/dedupe.js';
 import { cacheGet, cacheKey, cacheSet } from './cache.js';
 import {
   getSkills, getProfile, addSkill, updateSkill, deleteSkill, setProfile,
+  getSaved, addSaved, removeSaved,
 } from './store.js';
 
 export function createServer() {
@@ -64,6 +65,17 @@ export function createServer() {
   });
   app.delete('/skills/:id', (req: Request, res: Response) => {
     try { deleteSkill(String(req.params.id)); return res.status(204).end(); }
+    catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+
+  // --- shortlist (saved jobs) ---
+  app.get('/saved', (_req, res) => res.json(getSaved()));
+  app.post('/saved', (req: Request, res: Response) => {
+    try { return res.status(201).json(addSaved(req.body)); }
+    catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+  app.delete('/saved/:id', (req: Request, res: Response) => {
+    try { removeSaved(String(req.params.id)); return res.status(204).end(); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
 
@@ -132,7 +144,7 @@ export function createServer() {
       const scored: ScoredAd[] = [];
       for (const ad of ads) {
         const detected = await extractCached(extractor, ad.text);
-        scored.push({ company: ad.company, title: ad.title, location: ad.location, category: ad.category, deadline: ad.deadline, workType: ad.workType, published: ad.published, url: ad.url, result: match(detected, profile) });
+        scored.push({ id: ad.id, company: ad.company, title: ad.title, location: ad.location, category: ad.category, deadline: ad.deadline, workType: ad.workType, published: ad.published, url: ad.url, result: match(detected, profile) });
       }
       scored.sort((a, b) => b.result.score - a.result.score);
       return res.json(scored);

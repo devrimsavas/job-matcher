@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Profile, SkillDef } from './core/types.js';
+import type { Profile, SkillDef, SavedJob } from './core/types.js';
 import { SKILLS } from './core/skills.js';
 import { defaultProfile } from './core/profile.js';
 
@@ -11,9 +11,11 @@ import { defaultProfile } from './core/profile.js';
 const dir = process.env.DATA_DIR ?? './data';
 const skillsPath = join(dir, 'skills.json');
 const profilePath = join(dir, 'profile.json');
+const savedPath = join(dir, 'saved.json');
 
 let skills: SkillDef[] = [];
 let profile: Profile = { ...defaultProfile };
+let saved: SavedJob[] = [];
 
 function load<T>(path: string, fallback: T): T {
   try {
@@ -26,12 +28,15 @@ export function initStore(): void {
   mkdirSync(dir, { recursive: true });
   skills = load<SkillDef[]>(skillsPath, SKILLS.map((s) => ({ ...s })));
   profile = load<Profile>(profilePath, { ...defaultProfile });
+  saved = load<SavedJob[]>(savedPath, []);
   saveSkills();
   saveProfile();
+  saveSaved();
 }
 
 function saveSkills(): void { writeFileSync(skillsPath, JSON.stringify(skills, null, 2)); }
 function saveProfile(): void { writeFileSync(profilePath, JSON.stringify(profile, null, 2)); }
+function saveSaved(): void { writeFileSync(savedPath, JSON.stringify(saved, null, 2)); }
 
 export const getSkills = (): SkillDef[] => skills;
 export const getProfile = (): Profile => profile;
@@ -74,4 +79,31 @@ export function setProfile(p: Partial<Profile>): Profile {
   profile = { name: typeof p.name === 'string' ? p.name : profile.name, skillIds: p.skillIds };
   saveProfile();
   return profile;
+}
+
+// --- shortlist (saved jobs) ---
+export const getSaved = (): SavedJob[] => saved;
+
+export function addSaved(job: Partial<SavedJob>): SavedJob {
+  if (!job || !job.id) throw new Error('saved job needs an id');
+  const clean: SavedJob = {
+    id: String(job.id),
+    company: job.company, title: job.title, url: job.url,
+    location: job.location, category: job.category,
+    deadline: job.deadline, workType: job.workType,
+    score: typeof job.score === 'number' ? job.score : undefined,
+    missing: Array.isArray(job.missing) ? job.missing.map(String) : undefined,
+    matched: Array.isArray(job.matched) ? job.matched.map(String) : undefined,
+    savedAt: new Date().toISOString(),
+  };
+  saved = [clean, ...saved.filter((s) => s.id !== clean.id)]; // dedupe, newest first
+  saveSaved();
+  return clean;
+}
+
+export function removeSaved(id: string): void {
+  const before = saved.length;
+  saved = saved.filter((s) => s.id !== id);
+  if (saved.length === before) throw new Error(`saved job "${id}" not found`);
+  saveSaved();
 }

@@ -83,6 +83,10 @@
     td a { color:var(--accent); text-decoration:none; }
     td a:hover { text-decoration:underline; }
     .loc { color:var(--muted); font-size:.78rem; margin-top:2px; }
+    .save-btn { background:transparent; border:1px solid var(--border); color:var(--muted); font-size:.72rem;
+      padding:3px 8px; border-radius:6px; margin-top:6px; cursor:pointer; white-space:nowrap; }
+    .save-btn:hover { border-color:var(--accent); color:var(--text); }
+    .save-btn.on { border-color:var(--good); color:var(--good); }
     .muted { color:var(--muted); font-size:.82rem; }
     .err { color:var(--bad); font-size:.82rem; margin-left:8px; }
 
@@ -174,6 +178,12 @@
       </label>
       <span id="fetchErr" class="err"></span>
       <div id="ranked"></div>
+    </section>
+
+    <!-- Saved jobs -->
+    <section class="card" id="saved">
+      <h2>Lagrede stillinger</h2>
+      <div id="savedList"></div>
     </section>
 
     <!-- 2. Single ad -->
@@ -272,7 +282,7 @@
   </footer>
 
   <script>
-    let skills = [], profile = { skillIds: [] }, lastRanked = [];
+    let skills = [], profile = { skillIds: [] }, lastRanked = [], savedIds = new Set();
 
     const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -453,7 +463,7 @@
       out.innerHTML = head + `<div class="tablewrap"><table>
         <tr><th>Poeng</th><th>Arbeidsgiver</th><th>Tittel</th><th>Kreves av annonsen</th><th>Du har</th><th>Mangler</th></tr>
         ${data.map(a => `<tr>
-          <td><b>${a.result.score}%</b></td>
+          <td><b>${a.result.score}%</b>${a.id ? `<div><button class="save-btn ${savedIds.has(a.id) ? 'on' : ''}" onclick="saveJob('${esc(a.id)}')">${savedIds.has(a.id) ? '★ Lagret' : '☆ Lagre'}</button></div>` : ''}</td>
           <td>${esc(a.company) || '—'}${a.location ? `<div class="loc">📍 ${esc(a.location)}</div>` : ''}</td>
           <td>${a.url ? `<a href="${esc(a.url)}" target="_blank">${esc(a.title) || '—'}</a>` : (esc(a.title) || '—')}${a.category ? `<div class="loc">🏷 ${esc(a.category)}</div>` : ''}${meta(a)}</td>
           <td>${names(a.result.detected)}</td>
@@ -461,6 +471,51 @@
           <td class="missing">${names(a.result.missing)}</td>
         </tr>`).join('')}
       </table></div>`;
+    }
+
+    async function loadSaved() {
+      const list = await (await fetch('/saved')).json();
+      savedIds = new Set(list.map(s => s.id));
+      renderSaved(list);
+    }
+
+    function renderSaved(list) {
+      const el = document.getElementById('savedList');
+      if (!list.length) { el.innerHTML = '<p class="muted">Ingen lagrede stillinger ennå.</p>'; return; }
+      el.innerHTML = `<div class="tablewrap"><table>
+        <tr><th>Poeng</th><th>Arbeidsgiver</th><th>Tittel</th><th>Mangler</th><th></th></tr>
+        ${list.map(s => `<tr>
+          <td><b>${s.score != null ? s.score + '%' : '—'}</b></td>
+          <td>${esc(s.company) || '—'}${s.location ? `<div class="loc">📍 ${esc(s.location)}</div>` : ''}</td>
+          <td>${s.url ? `<a href="${esc(s.url)}" target="_blank">${esc(s.title) || '—'}</a>` : (esc(s.title) || '—')}${s.deadline ? `<div class="loc">📅 ${esc(fmtDate(s.deadline))}</div>` : ''}</td>
+          <td class="missing">${(s.missing && s.missing.length) ? s.missing.map(esc).join(', ') : '—'}</td>
+          <td><button class="save-btn" onclick="unsaveJob('${esc(s.id)}')">Fjern</button></td>
+        </tr>`).join('')}
+      </table></div>`;
+    }
+
+    async function saveJob(id) {
+      if (savedIds.has(id)) return unsaveJob(id);
+      const a = (lastRanked || []).find(x => x.id === id);
+      if (!a) return;
+      const body = {
+        id, company: a.company, title: a.title, url: a.url,
+        location: a.location, category: a.category, deadline: a.deadline, workType: a.workType,
+        score: a.result.score,
+        missing: (a.result.missing || []).map(x => x.label),
+        matched: (a.result.matched || []).map(x => x.label)
+      };
+      await fetch('/saved', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      savedIds.add(id);
+      await loadSaved();
+      renderRanked();
+    }
+
+    async function unsaveJob(id) {
+      await fetch('/saved/' + encodeURIComponent(id), { method: 'DELETE' });
+      savedIds.delete(id);
+      await loadSaved();
+      renderRanked();
     }
 
     async function addSkill() {
@@ -478,6 +533,7 @@
     }
 
     load();
+    loadSaved();
   </script>
 </body>
 </html>

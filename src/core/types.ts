@@ -37,6 +37,7 @@ export interface MatchResult {
 
 /** A scored job ad, ready for the results table. */
 export interface ScoredAd {
+  id?: string;
   company: string;
   title: string;
   location?: string;
@@ -61,6 +62,22 @@ export interface JobAd {
   url: string;
   text: string;
   published?: string;
+}
+
+/** A job the user has saved to their shortlist (a snapshot for display). */
+export interface SavedJob {
+  id: string;
+  company?: string;
+  title?: string;
+  url?: string;
+  location?: string;
+  category?: string;
+  deadline?: string;
+  workType?: string;
+  score?: number;
+  missing?: string[];
+  matched?: string[];
+  savedAt: string;
 }
 
 /** A source that can pull recent job ads. New sources plug in behind this. */
