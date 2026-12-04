@@ -27,13 +27,13 @@ export function createServer() {
     return new RuleBasedExtractor(getSkills());
   }
 
-  function pickSource(source?: string): JobSource {
+  function pickSource(source?: string, days?: number): JobSource {
     switch (source) {
       case 'nav':
       case undefined:
         return new NavFeedSource({
           token: process.env.NAV_FEED_TOKEN,
-          lookbackDays: Number(process.env.NAV_LOOKBACK_DAYS) || 7,
+          lookbackDays: days && days > 0 ? days : Number(process.env.NAV_LOOKBACK_DAYS) || 7,
           maxPages: 120,
         });
       default:
@@ -124,9 +124,9 @@ export function createServer() {
 
   // Fetch recent ads from a source, score and rank them.
   app.post('/fetch', async (req: Request, res: Response) => {
-    const { source, limit = 50, query, provider } = req.body ?? {};
+    const { source, limit = 50, query, provider, days } = req.body ?? {};
     try {
-      const ads = dedupe(await pickSource(source).fetchRecent(Number(limit) || 50, { query }));
+      const ads = dedupe(await pickSource(source, Number(days) || undefined).fetchRecent(Number(limit) || 50, { query }));
       const extractor = pick(provider);
       const profile = getProfile();
       const scored: ScoredAd[] = [];
