@@ -163,10 +163,9 @@ export class NavFeedSource implements JobSource {
         const uuid: string = fe.uuid ?? item.id;
         if (seen.has(uuid) || !item.url) continue;
         const listTitle: string = item.title ?? fe.title ?? '';
-        // content_text is just a label ("Stillingsannonse"), so filter on the title.
-        if (terms.length && !terms.some((t) => listTitle.toLowerCase().includes(t))) continue;
 
         // The real text + current status only exist in the full ad; fetch it.
+        // (We fetch before filtering so the keyword can match the body too.)
         fetches++;
         let full: any;
         try { full = await this.fetchAd(item.url, token); } catch { continue; }
@@ -176,6 +175,13 @@ export class NavFeedSource implements JobSource {
         // Safety net: if the entry carried no body, read the public ad page.
         if (!text && this.publicPageFallback) text = await this.fetchPublicAdText(uuid);
         if (!text) continue; // no usable content anywhere
+
+        // Keyword match on the whole ad (title + body), not just the title — a
+        // role word like "utvikler"/"fullstack" often lives only in the description.
+        if (terms.length) {
+          const hay = `${listTitle} ${text}`.toLowerCase();
+          if (!terms.some((t) => hay.includes(t))) continue;
+        }
 
         seen.add(uuid);
         ads.push({
