@@ -174,6 +174,8 @@ export class NavFeedSource implements JobSource {
    */
   async debugSamples(query?: string, want = 6): Promise<any> {
     const token = await this.token();
+    const tokenMode = this.explicitToken ? 'explicit (private from .env)' : 'public (auto-fetched)';
+    const tokenLen = token.length;
     const q = query?.toLowerCase();
     const samples: any[] = [];
     let activeFound = 0;
@@ -208,6 +210,8 @@ export class NavFeedSource implements JobSource {
             fullStatus: full?.status,
             hasDescription: !!j.description,
             descriptionPreview: j.description ? stripHtml(String(j.description)).slice(0, 160) : null,
+            fullKeys: Object.keys(full ?? {}),
+            jsonKeys: Object.keys(full?.json ?? {}),
           };
           // Also probe the public page so we can see if the fallback yields text.
           if (!row.hasDescription && full?.status === 'ACTIVE') {
@@ -225,7 +229,7 @@ export class NavFeedSource implements JobSource {
       headers = { Accept: 'application/json', Authorization: `Bearer ${token}` };
     }
 
-    return { lookbackDays: this.lookbackDays, checked, activeFound, samples };
+    return { tokenMode, tokenLen, lookbackDays: this.lookbackDays, checked, activeFound, samples };
   }
 
   private async fetchAd(relUrl: string, token: string): Promise<any> {
