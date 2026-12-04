@@ -132,7 +132,7 @@ export function createServer() {
       const scored: ScoredAd[] = [];
       for (const ad of ads) {
         const detected = await extractCached(extractor, ad.text);
-        scored.push({ company: ad.company, title: ad.title, location: ad.location, category: ad.category, url: ad.url, result: match(detected, profile) });
+        scored.push({ company: ad.company, title: ad.title, location: ad.location, category: ad.category, deadline: ad.deadline, workType: ad.workType, published: ad.published, url: ad.url, result: match(detected, profile) });
       }
       scored.sort((a, b) => b.result.score - a.result.score);
       return res.json(scored);

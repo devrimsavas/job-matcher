@@ -100,6 +100,8 @@
     .result-info b { color:var(--text); }
     .result-info.warn { color:var(--bad); background:color-mix(in srgb,var(--bad) 10%,transparent);
       border:1px solid color-mix(in srgb,var(--bad) 35%,transparent); padding:9px 12px; border-radius:8px; }
+    .sort-label { display:inline-block; margin-left:12px; font-size:.82rem; color:var(--muted); }
+    .sort-label select { width:auto; display:inline-block; margin:0 0 0 6px; padding:6px 8px; }
 
     /* about */
     .about-grid { display:flex; gap:24px; flex-wrap:wrap; }
@@ -163,6 +165,13 @@
       </div>
       <button onclick="fetchRank()">Hent og ranger</button>
       <button class="ghost" onclick="exportPdf()">Eksporter PDF</button>
+      <label class="sort-label">Sorter:
+        <select id="sort" onchange="renderRanked()">
+          <option value="score">Poeng</option>
+          <option value="deadline">Frist (nærmest)</option>
+          <option value="new">Nyeste</option>
+        </select>
+      </label>
       <span id="fetchErr" class="err"></span>
       <div id="ranked"></div>
     </section>
@@ -273,11 +282,16 @@
       const mySkills = skills.filter(s => have.has(s.id)).map(s => s.label).join(', ') || '—';
       const names = arr => (arr && arr.length ? arr.map(x => x.label).join(', ') : '—');
       const kw = document.getElementById('query').value || 'alle';
-      const rows = lastRanked.map((a, i) => {
+      const rows = sortRanked(lastRanked.slice()).map((a, i) => {
         const title = esc(a.title) || '—';
+        const metaBits = [];
+        if (a.deadline) metaBits.push(`📅 ${esc(fmtDate(a.deadline))}`);
+        if (a.workType) metaBits.push(`🕒 ${esc(a.workType)}`);
         const titleCell = (a.url
           ? `<a href="${esc(a.url)}">${title}</a><div class="u">${esc(a.url)}</div>`
-          : title) + (a.category ? `<div class="u">🏷 ${esc(a.category)}</div>` : '');
+          : title)
+          + (a.category ? `<div class="u">🏷 ${esc(a.category)}</div>` : '')
+          + (metaBits.length ? `<div class="u">${metaBits.join(' · ')}</div>` : '');
         return `<tr${i % 2 ? ' class="alt"' : ''}>
           <td class="sc">${a.result.score}%</td>
           <td>${esc(a.company) || '—'}${a.location ? `<div class="u">📍 ${esc(a.location)}</div>` : ''}</td>
@@ -397,6 +411,26 @@
       const data = await res.json();
       if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'feil'; return; }
       lastRanked = data;
+      renderRanked();
+    }
+
+    // Format an ISO date to Norwegian short date; pass through non-dates ("Snarest").
+    function fmtDate(s) { const t = Date.parse(s); return isNaN(t) ? (s || '') : new Date(t).toLocaleDateString('nb-NO'); }
+
+    function sortRanked(arr) {
+      const mode = (document.getElementById('sort') || {}).value || 'score';
+      if (mode === 'new') return arr.sort((a, b) => (Date.parse(b.published) || 0) - (Date.parse(a.published) || 0));
+      if (mode === 'deadline') return arr.sort((a, b) => {
+        const da = Date.parse(a.deadline), db = Date.parse(b.deadline);
+        return (isNaN(da) ? Infinity : da) - (isNaN(db) ? Infinity : db);
+      });
+      return arr.sort((a, b) => b.result.score - a.result.score);
+    }
+
+    // Render (and re-sort) the already-fetched results. Safe to call on sort change.
+    function renderRanked() {
+      const out = document.getElementById('ranked');
+      if (!lastRanked) return;
       const kw = document.getElementById('query').value.trim();
       const locV = document.getElementById('loc').value.trim();
       const catV = document.getElementById('cat').value.trim();
@@ -404,17 +438,24 @@
       const ext = document.getElementById('fprovider').value;
       const locBit = locV ? ` · 📍 <b>${esc(locV)}</b>` : '';
       const catBit = catV ? ` · 🏷 <b>${esc(catV)}</b>` : '';
+      const data = sortRanked(lastRanked.slice());
       const head = kw
         ? `<div class="result-info">Filter: <b>${esc(kw)}</b>${locBit}${catBit} · ${data.length} annonser · siste ${daysV} dager · ${esc(ext)}</div>`
         : `<div class="result-info warn">⚠ Ingen nøkkelord valgt — viser alle ferske stillinger${locBit}${catBit} (${data.length}). Legg til et nøkkelord som «backend, utvikler» for å snevre inn.</div>`;
       if (!data.length) { out.innerHTML = head + '<p class="muted">Ingen stillinger funnet.</p>'; return; }
       const names = arr => (arr && arr.length ? arr.map(x => esc(x.label)).join(', ') : '—');
+      const meta = a => {
+        const bits = [];
+        if (a.deadline) bits.push(`📅 ${esc(fmtDate(a.deadline))}`);
+        if (a.workType) bits.push(`🕒 ${esc(a.workType)}`);
+        return bits.length ? `<div class="loc">${bits.join(' · ')}</div>` : '';
+      };
       out.innerHTML = head + `<div class="tablewrap"><table>
         <tr><th>Poeng</th><th>Arbeidsgiver</th><th>Tittel</th><th>Kreves av annonsen</th><th>Du har</th><th>Mangler</th></tr>
         ${data.map(a => `<tr>
           <td><b>${a.result.score}%</b></td>
           <td>${esc(a.company) || '—'}${a.location ? `<div class="loc">📍 ${esc(a.location)}</div>` : ''}</td>
-          <td>${a.url ? `<a href="${esc(a.url)}" target="_blank">${esc(a.title) || '—'}</a>` : (esc(a.title) || '—')}${a.category ? `<div class="loc">🏷 ${esc(a.category)}</div>` : ''}</td>
+          <td>${a.url ? `<a href="${esc(a.url)}" target="_blank">${esc(a.title) || '—'}</a>` : (esc(a.title) || '—')}${a.category ? `<div class="loc">🏷 ${esc(a.category)}</div>` : ''}${meta(a)}</td>
           <td>${names(a.result.detected)}</td>
           <td class="matched">${names(a.result.matched)}</td>
           <td class="missing">${names(a.result.missing)}</td>

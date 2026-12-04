@@ -199,6 +199,10 @@ export class NavFeedSource implements JobSource {
         }
         const category = [...new Set(catNames.map(String))].slice(0, 2).join(' / ');
 
+        // Deadline and work type (full/part-time, permanent/temporary).
+        const deadline = content.applicationDue ? String(content.applicationDue) : '';
+        const workType = [content.extent, content.engagementtype].filter(Boolean).join(', ');
+
         seen.add(uuid);
         ads.push({
           id: uuid,
@@ -207,6 +211,8 @@ export class NavFeedSource implements JobSource {
           title: content.title ?? listTitle,
           location,
           category,
+          deadline,
+          workType,
           url: `https://arbeidsplassen.nav.no/stillinger/stilling/${uuid}`,
           text,
           published: content.published ?? item.date_modified,

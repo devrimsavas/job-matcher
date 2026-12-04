@@ -41,6 +41,9 @@ export interface ScoredAd {
   title: string;
   location?: string;
   category?: string;
+  deadline?: string;
+  workType?: string;
+  published?: string;
   url: string;
   result: MatchResult;
 }
@@ -53,6 +56,8 @@ export interface JobAd {
   title: string;
   location?: string;
   category?: string;
+  deadline?: string;
+  workType?: string;
   url: string;
   text: string;
   published?: string;
