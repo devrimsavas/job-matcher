@@ -1,10 +1,16 @@
 import type { DetectedSkill, SkillDef, SkillExtractor } from './types.js';
 import { SKILLS } from './skills.js';
 
+function slug(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, '-');
+}
+
 /**
- * Optional AI extractor. Asks Gemini which of the known skills a job ad requires.
- * Constrained to the dictionary ids, so it stays comparable with the rule-based
- * path. Requires a GEMINI_API_KEY; falls back is the caller's responsibility.
+ * Optional AI extractor. Reads a job ad and returns the concrete technical
+ * skills it requires — NOT limited to the dictionary, so the real requirement
+ * list is captured. Results are canonicalized against the dictionary where
+ * possible (so existing profile toggles still match); anything unknown becomes a
+ * new slug-based skill the user can add to their profile. Needs a GEMINI_API_KEY.
  */
 export class GeminiExtractor implements SkillExtractor {
   readonly name = 'gemini';
@@ -20,11 +26,12 @@ export class GeminiExtractor implements SkillExtractor {
   }
 
   async extract(text: string): Promise<DetectedSkill[]> {
-    const list = this.skills.map((s) => `${s.id} (${s.label})`).join(', ');
     const prompt =
-      `From the job ad below, return ONLY the skills that are actually required or expected, ` +
-      `as a JSON array of ids chosen from this list: ${list}. ` +
-      `Return just the JSON array, nothing else.\n\nJOB AD:\n${text}`;
+      `From the job ad below, extract the concrete technical skills a candidate needs: ` +
+      `programming languages, frameworks, libraries, tools, platforms, databases and cloud services. ` +
+      `Ignore soft skills, spoken languages (Norwegian/English), degrees and generic words. ` +
+      `Return ONLY a JSON array of short skill names as strings, e.g. ["C++","React","Docker"]. ` +
+      `Nothing else.\n\nJOB AD:\n${text}`;
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
     const res = await fetch(url, {
@@ -36,20 +43,36 @@ export class GeminiExtractor implements SkillExtractor {
 
     const data = (await res.json()) as any;
     const raw: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '[]';
-    const ids = this.parseIds(raw);
-
-    const byId = new Map(this.skills.map((s) => [s.id, s]));
-    return ids
-      .filter((id) => byId.has(id))
-      .map((id) => ({ id, label: byId.get(id)!.label, matchedText: '(ai)' }));
+    return this.canonicalize(this.parseNames(raw));
   }
 
-  private parseIds(raw: string): string[] {
+  // Map free-form names onto dictionary skills where possible; keep the rest as
+  // new slug-based skills so the real requirement list is preserved.
+  private canonicalize(names: string[]): DetectedSkill[] {
+    const lookup = new Map<string, SkillDef>();
+    for (const s of this.skills) {
+      for (const key of [s.id, s.label, ...s.aliases]) lookup.set(key.toLowerCase(), s);
+    }
+    const out: DetectedSkill[] = [];
+    const seen = new Set<string>();
+    for (const name of names) {
+      const key = name.trim().toLowerCase();
+      if (!key) continue;
+      const hit = lookup.get(key);
+      const skill = hit ? { id: hit.id, label: hit.label } : { id: slug(name), label: name.trim() };
+      if (seen.has(skill.id)) continue;
+      seen.add(skill.id);
+      out.push({ ...skill, matchedText: '(ai)' });
+    }
+    return out;
+  }
+
+  private parseNames(raw: string): string[] {
     const m = raw.match(/\[[\s\S]*\]/);
     if (!m) return [];
     try {
       const arr = JSON.parse(m[0]);
-      return Array.isArray(arr) ? arr.map(String) : [];
+      return Array.isArray(arr) ? arr.map((x) => String(x)) : [];
     } catch {
       return [];
     }
