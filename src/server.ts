@@ -124,15 +124,15 @@ export function createServer() {
 
   // Fetch recent ads from a source, score and rank them.
   app.post('/fetch', async (req: Request, res: Response) => {
-    const { source, limit = 50, query, provider, days, location } = req.body ?? {};
+    const { source, limit = 50, query, provider, days, location, category } = req.body ?? {};
     try {
-      const ads = dedupe(await pickSource(source, Number(days) || undefined).fetchRecent(Number(limit) || 50, { query, location }));
+      const ads = dedupe(await pickSource(source, Number(days) || undefined).fetchRecent(Number(limit) || 50, { query, location, category }));
       const extractor = pick(provider);
       const profile = getProfile();
       const scored: ScoredAd[] = [];
       for (const ad of ads) {
         const detected = await extractCached(extractor, ad.text);
-        scored.push({ company: ad.company, title: ad.title, location: ad.location, url: ad.url, result: match(detected, profile) });
+        scored.push({ company: ad.company, title: ad.title, location: ad.location, category: ad.category, url: ad.url, result: match(detected, profile) });
       }
       scored.sort((a, b) => b.result.score - a.result.score);
       return res.json(scored);

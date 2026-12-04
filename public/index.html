@@ -157,6 +157,7 @@
         <div><label>Antall</label><input id="limit" type="number" value="50" min="2" max="200" /></div>
         <div><label>Nøkkelord</label><input id="query" placeholder="backend, utvikler" title="Komma = hvilket som helst" /></div>
         <div><label>Sted</label><input id="loc" placeholder="Drammen, Oslo" title="Komma = hvilket som helst" /></div>
+        <div><label>Kategori</label><input id="cat" placeholder="ikt, ingeniør" title="NAVs yrkeskategori — komma = hvilken som helst" /></div>
         <div><label>Dager tilbake</label><input id="days" type="number" value="7" min="1" max="60" /></div>
         <div><label>Analysemetode</label><select id="fprovider"><option value="rule-based">Regelbasert</option><option value="gemini">Gemini (KI)</option></select></div>
       </div>
@@ -274,9 +275,9 @@
       const kw = document.getElementById('query').value || 'alle';
       const rows = lastRanked.map((a, i) => {
         const title = esc(a.title) || '—';
-        const titleCell = a.url
+        const titleCell = (a.url
           ? `<a href="${esc(a.url)}">${title}</a><div class="u">${esc(a.url)}</div>`
-          : title;
+          : title) + (a.category ? `<div class="u">🏷 ${esc(a.category)}</div>` : '');
         return `<tr${i % 2 ? ' class="alt"' : ''}>
           <td class="sc">${a.result.score}%</td>
           <td>${esc(a.company) || '—'}${a.location ? `<div class="u">📍 ${esc(a.location)}</div>` : ''}</td>
@@ -389,6 +390,7 @@
         query: query.value || undefined,
         days: Number(document.getElementById('days').value) || undefined,
         location: document.getElementById('loc').value || undefined,
+        category: document.getElementById('cat').value || undefined,
         provider: document.getElementById('fprovider').value
       };
       const res = await fetch('/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -397,12 +399,14 @@
       lastRanked = data;
       const kw = document.getElementById('query').value.trim();
       const locV = document.getElementById('loc').value.trim();
+      const catV = document.getElementById('cat').value.trim();
       const daysV = Number(document.getElementById('days').value) || 7;
       const ext = document.getElementById('fprovider').value;
       const locBit = locV ? ` · 📍 <b>${esc(locV)}</b>` : '';
+      const catBit = catV ? ` · 🏷 <b>${esc(catV)}</b>` : '';
       const head = kw
-        ? `<div class="result-info">Filter: <b>${esc(kw)}</b>${locBit} · ${data.length} annonser · siste ${daysV} dager · ${esc(ext)}</div>`
-        : `<div class="result-info warn">⚠ Ingen nøkkelord valgt — viser alle ferske stillinger${locBit} (${data.length}). Legg til et nøkkelord som «backend, utvikler» for å snevre inn.</div>`;
+        ? `<div class="result-info">Filter: <b>${esc(kw)}</b>${locBit}${catBit} · ${data.length} annonser · siste ${daysV} dager · ${esc(ext)}</div>`
+        : `<div class="result-info warn">⚠ Ingen nøkkelord valgt — viser alle ferske stillinger${locBit}${catBit} (${data.length}). Legg til et nøkkelord som «backend, utvikler» for å snevre inn.</div>`;
       if (!data.length) { out.innerHTML = head + '<p class="muted">Ingen stillinger funnet.</p>'; return; }
       const names = arr => (arr && arr.length ? arr.map(x => esc(x.label)).join(', ') : '—');
       out.innerHTML = head + `<div class="tablewrap"><table>
@@ -410,7 +414,7 @@
         ${data.map(a => `<tr>
           <td><b>${a.result.score}%</b></td>
           <td>${esc(a.company) || '—'}${a.location ? `<div class="loc">📍 ${esc(a.location)}</div>` : ''}</td>
-          <td>${a.url ? `<a href="${esc(a.url)}" target="_blank">${esc(a.title) || '—'}</a>` : (esc(a.title) || '—')}</td>
+          <td>${a.url ? `<a href="${esc(a.url)}" target="_blank">${esc(a.title) || '—'}</a>` : (esc(a.title) || '—')}${a.category ? `<div class="loc">🏷 ${esc(a.category)}</div>` : ''}</td>
           <td>${names(a.result.detected)}</td>
           <td class="matched">${names(a.result.matched)}</td>
           <td class="missing">${names(a.result.missing)}</td>

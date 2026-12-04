@@ -135,11 +135,12 @@ export class NavFeedSource implements JobSource {
     return this.cachedToken;
   }
 
-  async fetchRecent(limit: number, opts: { query?: string; location?: string } = {}): Promise<JobAd[]> {
+  async fetchRecent(limit: number, opts: { query?: string; location?: string; category?: string } = {}): Promise<JobAd[]> {
     const token = await this.token();
     // Comma-separated keywords: keep an ad if its title matches ANY of them.
     const terms = (opts.query ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
     const locTerms = (opts.location ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+    const catTerms = (opts.category ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
     const ads: JobAd[] = [];
     const seen = new Set<string>();
     let fetches = 0;
@@ -187,6 +188,17 @@ export class NavFeedSource implements JobSource {
         }
         const location = [...new Set(locs.map((w) => w.city || w.municipal || w.county).filter(Boolean))].slice(0, 3).join(', ');
 
+        // Occupation category: NAV classifies each ad (occupationCategories level1/level2
+        // and categoryList names). This is the clean, title-independent role signal.
+        const occ: any[] = Array.isArray(content.occupationCategories) ? content.occupationCategories : [];
+        const cats: any[] = Array.isArray(content.categoryList) ? content.categoryList : [];
+        const catNames = [...occ.flatMap((o) => [o.level1, o.level2]), ...cats.map((c) => c.name)].filter(Boolean);
+        if (catTerms.length) {
+          const hay = catNames.join(' ').toLowerCase();
+          if (!catTerms.some((t) => hay.includes(t))) continue;
+        }
+        const category = [...new Set(catNames.map(String))].slice(0, 2).join(' / ');
+
         seen.add(uuid);
         ads.push({
           id: uuid,
@@ -194,6 +206,7 @@ export class NavFeedSource implements JobSource {
           company: content.employer?.name ?? content.businessName ?? fe.businessName ?? '',
           title: content.title ?? listTitle,
           location,
+          category,
           url: `https://arbeidsplassen.nav.no/stillinger/stilling/${uuid}`,
           text,
           published: content.published ?? item.date_modified,
