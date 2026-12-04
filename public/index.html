@@ -245,6 +245,18 @@
       </div>
     </section>
 
+    <!-- Skills from CV -->
+    <section class="card">
+      <h2>Ferdigheter fra CV</h2>
+      <p class="muted">Lim inn CV-teksten din, så henter vi ut ferdighetene og legger de kjente rett i profilen. Gemini finner flest, men regelbasert holder for å fylle profilen.</p>
+      <textarea id="cvText" placeholder="Lim inn CV-en din her …"></textarea>
+      <label>Analysemetode</label>
+      <select id="cvProvider"><option value="rule-based">Regelbasert</option><option value="gemini">Gemini (KI)</option></select>
+      <button onclick="analyzeCv()">Analyser CV</button>
+      <span id="cvErr" class="err"></span>
+      <div id="cvResult"></div>
+    </section>
+
     <!-- 3. Skills -->
     <section class="card">
       <h2>Dine ferdigheter</h2>
@@ -282,7 +294,7 @@
   </footer>
 
   <script>
-    let skills = [], profile = { skillIds: [] }, lastRanked = [], savedIds = new Set();
+    let skills = [], profile = { skillIds: [] }, lastRanked = [], savedIds = new Set(), cvKnownIds = [];
 
     const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -516,6 +528,42 @@
       savedIds.delete(id);
       await loadSaved();
       renderRanked();
+    }
+
+    async function analyzeCv() {
+      const err = document.getElementById('cvErr'); err.textContent = '';
+      const out = document.getElementById('cvResult');
+      const text = document.getElementById('cvText').value.trim();
+      if (!text) { err.textContent = 'Lim inn CV-tekst først.'; return; }
+      out.innerHTML = '<p class="muted">Analyserer …</p>';
+      const res = await fetch('/cv-skills', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, provider: document.getElementById('cvProvider').value })
+      });
+      const data = await res.json();
+      if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'feil'; return; }
+      const det = data.detected || [];
+      if (!det.length) { out.innerHTML = '<p class="muted">Fant ingen ferdigheter i teksten.</p>'; return; }
+      const known = det.filter(d => d.known);
+      const unknown = det.filter(d => !d.known);
+      cvKnownIds = known.map(d => d.id);
+      out.innerHTML =
+        `<div style="margin-top:10px">` +
+        det.map(d => `<span class="chip ${d.known ? 'on' : ''}">${esc(d.label)}${d.known ? '' : ' (ny)'}</span>`).join('') +
+        `</div>` +
+        (known.length ? `<button onclick="addCvToProfile()">Legg ${known.length} kjente ferdigheter i profilen</button>` : '') +
+        (unknown.length ? `<p class="muted">${unknown.length} ferdighet(er) er ikke i ordboken ennå — legg dem til under «Legg til en ferdighet» hvis du vil at de skal telle.</p>` : '');
+    }
+
+    async function addCvToProfile() {
+      const have = new Set(profile.skillIds);
+      cvKnownIds.forEach(id => have.add(id));
+      profile = await (await fetch('/profile', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ skillIds: [...have] })
+      })).json();
+      renderProfile();
+      document.getElementById('cvResult').innerHTML = '<p class="muted">Lagt til i profilen ✓</p>';
     }
 
     async function addSkill() {

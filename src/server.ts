@@ -120,6 +120,20 @@ export function createServer() {
     }
   });
 
+  // Extract skills from a pasted CV. Marks which ones are in the dictionary
+  // (so they can go straight into the profile) vs. new ones.
+  app.post('/cv-skills', async (req: Request, res: Response) => {
+    const { text, provider } = req.body ?? {};
+    if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'text is required' });
+    try {
+      const detected = await extractCached(pick(provider), text);
+      const known = new Set(getSkills().map((s) => s.id));
+      return res.json({ detected: detected.map((d) => ({ id: d.id, label: d.label, known: known.has(d.id) })) });
+    } catch (e) {
+      return res.status(400).json({ error: (e as Error).message });
+    }
+  });
+
   // Diagnostic: see the raw NAV feed item + full ad (to verify field names).
   app.get('/debug/nav', async (req: Request, res: Response) => {
     try {
