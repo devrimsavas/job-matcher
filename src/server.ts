@@ -1,6 +1,6 @@
 import express, { type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
-import { sessionMiddleware, registerAuthRoutes } from './auth.js';
+import { sessionMiddleware, registerAuthRoutes, currentUserId } from './auth.js';
 import type { DetectedSkill, ScoredAd, SkillExtractor } from './core/types.js';
 import { RuleBasedExtractor } from './core/extractor.js';
 import { GeminiExtractor } from './core/geminiExtractor.js';
@@ -27,13 +27,13 @@ export function createServer() {
 
   const geminiKey = process.env.GEMINI_API_KEY;
 
-  function pick(provider?: string): SkillExtractor {
+  function pick(provider: string | undefined, userId: string): SkillExtractor {
     // Built per request so new/edited skills take effect immediately.
     if (provider === 'gemini') {
       if (!geminiKey) throw new Error('Gemini provider not configured (set GEMINI_API_KEY)');
-      return new GeminiExtractor(geminiKey, undefined, getSkills());
+      return new GeminiExtractor(geminiKey, undefined, getSkills(userId));
     }
-    return new RuleBasedExtractor(getSkills());
+    return new RuleBasedExtractor(getSkills(userId));
   }
 
   function pickSource(source?: string, days?: number): JobSource {
@@ -61,68 +61,77 @@ export function createServer() {
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
 
+  // Everything below requires a logged-in user (magic-link session). Auth routes,
+  // /health and static files above stay open.
+  function requireAuth(req: Request, res: Response, next: () => void): void {
+    if (!currentUserId(req)) { res.status(401).json({ error: 'auth required' }); return; }
+    next();
+  }
+  app.use(requireAuth);
+  const uid = (req: Request): string => currentUserId(req)!;
+
   // --- skills (editable dictionary) ---
-  app.get('/skills', (_req, res) => res.json(getSkills()));
+  app.get('/skills', (req, res) => res.json(getSkills(uid(req))));
   app.post('/skills', (req: Request, res: Response) => {
-    try { return res.status(201).json(addSkill(req.body)); }
+    try { return res.status(201).json(addSkill(req.body, uid(req))); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
   app.put('/skills/:id', (req: Request, res: Response) => {
-    try { return res.json(updateSkill(String(req.params.id), req.body)); }
+    try { return res.json(updateSkill(String(req.params.id), req.body, uid(req))); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
   app.delete('/skills/:id', (req: Request, res: Response) => {
-    try { deleteSkill(String(req.params.id)); return res.status(204).end(); }
+    try { deleteSkill(String(req.params.id), uid(req)); return res.status(204).end(); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
 
   // --- shortlist (saved jobs) ---
-  app.get('/saved', (_req, res) => res.json(getSaved()));
+  app.get('/saved', (req, res) => res.json(getSaved(uid(req))));
   app.post('/saved', (req: Request, res: Response) => {
-    try { return res.status(201).json(addSaved(req.body)); }
+    try { return res.status(201).json(addSaved(req.body, uid(req))); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
   app.delete('/saved/:id', (req: Request, res: Response) => {
-    try { removeSaved(String(req.params.id)); return res.status(204).end(); }
+    try { removeSaved(String(req.params.id), uid(req)); return res.status(204).end(); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
 
   // --- saved searches ---
-  app.get('/searches', (_req, res) => res.json(getSearches()));
+  app.get('/searches', (req, res) => res.json(getSearches(uid(req))));
   app.post('/searches', (req: Request, res: Response) => {
-    try { return res.status(201).json(addSearch(req.body ?? {})); }
+    try { return res.status(201).json(addSearch(req.body ?? {}, uid(req))); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
   app.patch('/searches/:id', (req: Request, res: Response) => {
     try {
       const { alert } = req.body ?? {};
-      return res.json(updateSearch(String(req.params.id), { alert: Boolean(alert) }));
+      return res.json(updateSearch(String(req.params.id), { alert: Boolean(alert) }, uid(req)));
     } catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
   app.delete('/searches/:id', (req: Request, res: Response) => {
-    try { removeSearch(String(req.params.id)); return res.status(204).end(); }
+    try { removeSearch(String(req.params.id), uid(req)); return res.status(204).end(); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
 
   // --- settings + alerts ---
-  app.get('/settings', (_req, res) => res.json(getSettings()));
+  app.get('/settings', (req, res) => res.json(getSettings(uid(req))));
   app.put('/settings', (req: Request, res: Response) => {
-    try { return res.json(setSettings(req.body ?? {})); }
+    try { return res.json(setSettings(req.body ?? {}, uid(req))); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
-  app.post('/alerts/run', async (_req: Request, res: Response) => {
-    try { return res.json(await runAlerts()); }
+  app.post('/alerts/run', async (req: Request, res: Response) => {
+    try { return res.json(await runAlerts(uid(req))); }
     catch (e) { return res.status(500).json({ error: (e as Error).message }); }
   });
-  app.post('/alerts/test', async (_req: Request, res: Response) => {
-    try { return res.json(await runAlertsTest()); }
+  app.post('/alerts/test', async (req: Request, res: Response) => {
+    try { return res.json(await runAlertsTest(uid(req))); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
 
   // --- profile ---
-  app.get('/profile', (_req, res) => res.json(getProfile()));
+  app.get('/profile', (req, res) => res.json(getProfile(uid(req))));
   app.put('/profile', (req: Request, res: Response) => {
-    try { return res.json(setProfile(req.body ?? {})); }
+    try { return res.json(setProfile(req.body ?? {}, uid(req))); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
 
@@ -131,8 +140,8 @@ export function createServer() {
     const { text, company = '', title = '', url = '', provider } = req.body ?? {};
     if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'text is required' });
     try {
-      const detected = await extractCached(pick(provider), text);
-      const scored: ScoredAd = { company, title, url, result: match(detected, getProfile()) };
+      const detected = await extractCached(pick(provider, uid(req)), text);
+      const scored: ScoredAd = { company, title, url, result: match(detected, getProfile(uid(req))) };
       return res.json(scored);
     } catch (e) {
       return res.status(400).json({ error: (e as Error).message });
@@ -143,8 +152,8 @@ export function createServer() {
     const { ads, provider } = req.body ?? {};
     if (!Array.isArray(ads)) return res.status(400).json({ error: 'ads must be an array' });
     try {
-      const extractor = pick(provider);
-      const profile = getProfile();
+      const extractor = pick(provider, uid(req));
+      const profile = getProfile(uid(req));
       const scored: ScoredAd[] = [];
       for (const ad of ads) {
         const detected = await extractCached(extractor, String(ad.text ?? ''));
@@ -166,8 +175,8 @@ export function createServer() {
     const { text, provider } = req.body ?? {};
     if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'text is required' });
     try {
-      const detected = await extractCached(pick(provider), text);
-      const known = new Set(getSkills().map((s) => s.id));
+      const detected = await extractCached(pick(provider, uid(req)), text);
+      const known = new Set(getSkills(uid(req)).map((s) => s.id));
       return res.json({ detected: detected.map((d) => ({ id: d.id, label: d.label, known: known.has(d.id) })) });
     } catch (e) {
       return res.status(400).json({ error: (e as Error).message });
@@ -193,8 +202,8 @@ export function createServer() {
     const { source, limit = 50, query, provider, days, location, category } = req.body ?? {};
     try {
       const ads = dedupe(await pickSource(source, Number(days) || undefined).fetchRecent(Number(limit) || 50, { query, location, category }));
-      const extractor = pick(provider);
-      const profile = getProfile();
+      const extractor = pick(provider, uid(req));
+      const profile = getProfile(uid(req));
       const scored: ScoredAd[] = [];
       for (const ad of ads) {
         const detected = await extractCached(extractor, ad.text);

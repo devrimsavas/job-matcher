@@ -221,6 +221,10 @@ export function getUserById(id: string): User | undefined {
   return r ? { id: r.id, email: r.email } : undefined;
 }
 
+export function getAllUserIds(): string[] {
+  return (getDb().prepare('SELECT id FROM users').all() as any[]).map((r) => r.id);
+}
+
 // Create a new user, seeded with the default skill dictionary and an empty
 // profile so matching works for them from the first login.
 export function createUser(email: string): User {

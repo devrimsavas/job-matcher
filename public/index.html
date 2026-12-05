@@ -137,9 +137,30 @@
     .ic-ai { color:var(--accent-2); }
     .ic-rule { color:var(--muted); }
     .brand-ic { border-radius:7px; display:block; }
+    /* auth: login screen + gating */
+    #login { display:none; max-width:420px; margin:72px auto; padding:0 16px; }
+    #login .card h2 { margin-top:0; }
+    #login input { width:100%; box-sizing:border-box; margin:10px 0; }
+    #login button { width:100%; }
+    .nav-user { color:var(--muted); font-size:.85rem; margin-left:6px; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .logout-btn { background:transparent; border:1px solid var(--border); color:var(--text); font-size:.85rem; padding:6px 10px; border-radius:8px; cursor:pointer; }
+    .logout-btn:hover { background:color-mix(in srgb, var(--accent) 12%, transparent); }
+    body.checking nav, body.checking .hero, body.checking .wrap, body.checking #login { display:none; }
+    body.anon nav, body.anon .hero, body.anon .wrap { display:none; }
+    body.anon #login { display:block; }
   </style>
 </head>
-<body>
+<body class="checking">
+  <div id="login">
+    <div class="card">
+      <h2>Logg inn på Job Matcher</h2>
+      <p class="muted">Skriv inn e-posten din, så sender vi deg en innloggingslenke. Ingen passord.</p>
+      <input id="loginEmail" type="email" placeholder="deg@eksempel.no" autocomplete="email" />
+      <button onclick="requestLogin()">Send meg innloggingslenke</button>
+      <p id="loginMsg" class="muted"></p>
+    </div>
+  </div>
+
   <nav>
     <div class="nav-in">
       <span class="brand">
@@ -154,6 +175,8 @@
         <a href="#" data-nav="how" onclick="showView('how');return false">Slik fungerer det</a>
         <a href="#" data-nav="om" onclick="showView('om');return false">Om</a>
         <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Bytt lyst/mørkt">☀️</button>
+        <span class="nav-user" id="navUser"></span>
+        <button class="logout-btn" onclick="logout()" title="Logg ut">Logg ut</button>
       </div>
     </div>
   </nav>
@@ -202,7 +225,7 @@
       <h2>Varsler</h2>
       <p class="muted">Få e-post når nye stillinger matcher et lagret søk. Lagre et søk under <b>Søk</b>-fanen («Lagre søk»), og slå på 🔔 på det der i «Lagrede søk»-raden øverst.</p>
       <div class="row">
-        <div><label>Varslings-e-post</label><input id="notifyEmail" type="email" placeholder="deg@eksempel.no" /></div>
+        <div><label>Varsler sendes til</label><input id="notifyEmail" type="email" readonly title="Dette er kontoen din e-post" /></div>
         <div><label>Min. poeng</label><input id="minScore" type="number" min="0" max="100" value="50" /></div>
       </div>
       <button onclick="saveVarsler()">Lagre varselinnstillinger</button>
@@ -575,10 +598,7 @@
       document.getElementById('minScore').value = (s.minScore != null ? s.minScore : 50);
     }
     async function saveVarsler() {
-      const body = {
-        notifyEmail: document.getElementById('notifyEmail').value.trim(),
-        minScore: Number(document.getElementById('minScore').value) || 0
-      };
+      const body = { minScore: Number(document.getElementById('minScore').value) || 0 };
       await fetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const st = document.getElementById('varslerStatus');
       st.textContent = ' Lagret ✓';
@@ -695,11 +715,42 @@
       await load();
     }
 
-    load();
-    loadSaved();
-    loadSearches();
-    loadSettings();
-    showView('sok');
+    // --- auth: gate the app behind a magic-link session ---
+    async function requestLogin() {
+      const email = document.getElementById('loginEmail').value.trim();
+      const msg = document.getElementById('loginMsg');
+      if (!email) { msg.textContent = 'Skriv inn e-posten din.'; return; }
+      msg.textContent = 'Sender …';
+      const res = await fetch('/auth/request', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json().catch(() => ({}));
+      msg.textContent = res.ok
+        ? 'Sjekk e-posten din for innloggingslenken (gyldig i 15 minutter).'
+        : (data.error || 'Kunne ikke sende lenke.');
+    }
+    async function logout() {
+      await fetch('/auth/logout', { method: 'POST' });
+      location.reload();
+    }
+    async function initAuth() {
+      let me = { user: null };
+      try { me = await (await fetch('/auth/me')).json(); } catch { /* treat as logged out */ }
+      if (!me.user) {
+        document.body.classList.remove('checking');
+        document.body.classList.add('anon');
+        return;
+      }
+      document.getElementById('navUser').textContent = me.user.email;
+      document.body.classList.remove('checking', 'anon');
+      await load();
+      loadSaved();
+      loadSearches();
+      loadSettings();
+      showView('sok');
+    }
+    initAuth();
   </script>
 </body>
 </html>

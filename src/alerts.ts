@@ -6,7 +6,7 @@ import type { SavedSearch } from './core/types.js';
 import { NavFeedSource } from './sources/nav.js';
 import { RuleBasedExtractor } from './core/extractor.js';
 import { match } from './core/matcher.js';
-import { getProfile, getSkills, getSettings, getSearches, updateSearch } from './store.js';
+import { getProfile, getSkills, getSettings, getSearches, updateSearch, getAllUserIds } from './store.js';
 import { sendMail } from './mailer.js';
 
 type Hit = { id: string; score: number; title: string; company: string; url: string };
@@ -17,12 +17,14 @@ async function sendDigest(to: string, search: SavedSearch, hits: Hit[]): Promise
   await sendMail({ to, subject, text });
 }
 
-export async function runAlerts(): Promise<{ checked: number; emailed: number; newTotal: number }> {
-  const settings = getSettings();
+// Run the alert check for ONE user: fetch each bell-search, score against that
+// user's profile, email the ad ids not seen before (to the user's account email).
+export async function runAlerts(userId: string): Promise<{ checked: number; emailed: number; newTotal: number }> {
+  const settings = getSettings(userId);
   const minScore = settings.minScore ?? 50;
-  const profile = getProfile();
-  const extractor = new RuleBasedExtractor(getSkills());
-  const alertSearches = getSearches().filter((s) => s.alert);
+  const profile = getProfile(userId);
+  const extractor = new RuleBasedExtractor(getSkills(userId));
+  const alertSearches = getSearches(userId).filter((s) => s.alert);
 
   let emailed = 0;
   let newTotal = 0;
@@ -48,9 +50,9 @@ export async function runAlerts(): Promise<{ checked: number; emailed: number; n
     const seen = new Set(s.seenIds ?? []);
     const fresh = hits.filter((h) => !seen.has(h.id)).sort((a, b) => b.score - a.score);
 
-    // Remember every ad id we've considered (cap so the file doesn't grow forever).
+    // Remember every ad id we've considered (cap so the row doesn't grow forever).
     const merged = [...new Set([...(s.seenIds ?? []), ...ads.map((a) => a.id)])].slice(-800);
-    updateSearch(s.id, { seenIds: merged });
+    updateSearch(s.id, { seenIds: merged }, userId);
 
     if (firstRun || fresh.length === 0) continue;
     newTotal += fresh.length;
@@ -63,18 +65,35 @@ export async function runAlerts(): Promise<{ checked: number; emailed: number; n
   return { checked: alertSearches.length, emailed, newTotal };
 }
 
+// Run the alert check for every user (used by the scheduler).
+export async function runAlertsAll(): Promise<{ users: number; emailed: number; newTotal: number }> {
+  let emailed = 0;
+  let newTotal = 0;
+  const ids = getAllUserIds();
+  for (const id of ids) {
+    try {
+      const r = await runAlerts(id);
+      emailed += r.emailed;
+      newTotal += r.newTotal;
+    } catch (e) {
+      console.error('[alerts] user', id, (e as Error).message);
+    }
+  }
+  return { users: ids.length, emailed, newTotal };
+}
+
 // Test run: ignores the baseline/seen-ids logic and emails the current best
 // matches right away, so the user can verify SMTP + content without waiting for
 // a new ad to appear. Never touches seenIds, so it can't disturb real alerts.
-export async function runAlertsTest(): Promise<{ checked: number; hits: number; sent: boolean; to: string }> {
-  const settings = getSettings();
+export async function runAlertsTest(userId: string): Promise<{ checked: number; hits: number; sent: boolean; to: string }> {
+  const settings = getSettings(userId);
   const to = settings.notifyEmail;
   if (!to) throw new Error('Ingen varslings-e-post satt (sett den under Varsler først)');
 
   const minScore = settings.minScore ?? 50;
-  const profile = getProfile();
-  const extractor = new RuleBasedExtractor(getSkills());
-  const alertSearches = getSearches().filter((s) => s.alert);
+  const profile = getProfile(userId);
+  const extractor = new RuleBasedExtractor(getSkills(userId));
+  const alertSearches = getSearches(userId).filter((s) => s.alert);
 
   const all: Hit[] = [];
   for (const s of alertSearches) {
