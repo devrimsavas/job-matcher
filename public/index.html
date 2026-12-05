@@ -198,8 +198,9 @@
     .danger-btn:hover { filter:brightness(1.08); }
     /* saved-search rows (alerts) */
     .search-row { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--card); margin-bottom:8px; }
-    .search-row .sr-name { flex:1; font-weight:600; cursor:pointer; }
-    .search-row .sr-name:hover { color:var(--accent); }
+    .search-row .sr-name { flex:1; font-weight:600; }
+    .sr-run { background:transparent; border:1px solid var(--border); color:var(--text); font-size:.82rem; padding:5px 12px; border-radius:8px; cursor:pointer; }
+    .sr-run:hover { border-color:var(--accent); color:var(--accent); }
     .sr-bell { background:transparent; border:1px solid var(--border); color:var(--muted); font-size:.82rem; padding:5px 11px; border-radius:999px; cursor:pointer; white-space:nowrap; }
     .sr-bell.on { border-color:var(--accent); color:var(--accent); font-weight:600; background:color-mix(in srgb,var(--accent) 10%,transparent); }
     .sr-x { background:transparent; border:none; color:var(--muted); font-size:1.2rem; line-height:1; cursor:pointer; padding:0 4px; }
@@ -404,7 +405,7 @@
       </div>
       <button onclick="fetchRank()">Hent og ranger</button>
       <button class="ghost" onclick="exportPdf()">Eksporter PDF</button>
-      <button class="ghost" onclick="saveSearch()">Lagre søk</button>
+      <button class="ghost" onclick="saveSearch()" title="Lagrer selve søket (for varsler) — ikke jobbene. Jobber lagrer du med «☆ Lagre jobb» i listen.">Lagre søket</button>
       <span id="saveSearchMsg" class="muted"></span>
       <label class="sort-label">Sorter:
         <select id="sort" onchange="renderRanked()">
@@ -818,7 +819,7 @@
       out.innerHTML = head + `<div class="tablewrap"><table>
         <tr><th>Poeng</th><th>Arbeidsgiver</th><th>Tittel</th><th>Kreves av annonsen</th><th>Du har</th><th>Mangler</th></tr>
         ${data.map(a => `<tr>
-          <td><b>${a.result.score}%</b>${a.id ? `<div><button class="save-btn ${savedIds.has(a.id) ? 'on' : ''}" onclick="saveJob('${esc(a.id)}')">${savedIds.has(a.id) ? '★ Lagret' : '☆ Lagre'}</button></div>` : ''}</td>
+          <td><b>${a.result.score}%</b>${a.id ? `<div><button class="save-btn ${savedIds.has(a.id) ? 'on' : ''}" onclick="saveJob('${esc(a.id)}')">${savedIds.has(a.id) ? '★ Lagret' : '☆ Lagre jobb'}</button></div>` : ''}</td>
           <td>${esc(a.company) || '—'}${a.location ? `<div class="loc">📍 ${esc(a.location)}</div>` : ''}</td>
           <td>${a.url ? `<a href="${esc(a.url)}" target="_blank">${esc(a.title) || '—'}</a>` : (esc(a.title) || '—')}${a.category ? `<div class="loc">🏷 ${esc(a.category)}</div>` : ''}${meta(a)}</td>
           <td>${names(a.result.detected)}</td>
@@ -841,7 +842,8 @@
       }
       el.innerHTML = searchList.map(s => `
         <div class="search-row">
-          <span class="sr-name" title="Kjør dette søket" onclick="runSearch('${esc(s.id)}')">${esc(s.name || s.query || 'søk')}</span>
+          <span class="sr-name">${esc(s.name || s.query || 'søk')}</span>
+          <button class="sr-run" title="Kjør dette søket på Søk-fanen" onclick="runSearch('${esc(s.id)}')">Kjør</button>
           <button class="sr-bell ${s.alert ? 'on' : ''}" onclick="toggleAlert('${esc(s.id)}')">${s.alert ? '🔔 Varsel på' : '🔕 Varsel av'}</button>
           <button class="sr-x" title="Slett søket" onclick="removeSearch('${esc(s.id)}')">×</button>
         </div>`).join('');
@@ -916,7 +918,7 @@
 
     function renderSaved(list) {
       const el = document.getElementById('savedList');
-      if (!list.length) { el.innerHTML = '<p class="muted">Ingen lagrede stillinger ennå.</p>'; return; }
+      if (!list.length) { el.innerHTML = '<p class="muted">Ingen lagrede stillinger ennå. Trykk «☆ Lagre jobb» på en jobb i resultatlisten under <b>Søk</b>.</p>'; return; }
       el.innerHTML = `<div class="tablewrap"><table>
         <tr><th>Poeng</th><th>Arbeidsgiver</th><th>Tittel</th><th>Mangler</th><th></th></tr>
         ${list.map(s => `<tr>
