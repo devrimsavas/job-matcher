@@ -13,7 +13,7 @@ import {
   getSearches, addSearch, removeSearch, updateSearch,
   getSettings, setSettings,
 } from './store.js';
-import { runAlerts } from './alerts.js';
+import { runAlerts, runAlertsTest } from './alerts.js';
 
 export function createServer() {
   const app = express();
@@ -108,6 +108,10 @@ export function createServer() {
   app.post('/alerts/run', async (_req: Request, res: Response) => {
     try { return res.json(await runAlerts()); }
     catch (e) { return res.status(500).json({ error: (e as Error).message }); }
+  });
+  app.post('/alerts/test', async (_req: Request, res: Response) => {
+    try { return res.json(await runAlertsTest()); }
+    catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
 
   // --- profile ---

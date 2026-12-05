@@ -207,7 +207,9 @@
       </div>
       <button onclick="saveVarsler()">Lagre varselinnstillinger</button>
       <button class="ghost" onclick="runAlertsNow()">Kjør varsling nå</button>
+      <button class="ghost" onclick="sendTestEmail()">Send test-e-post</button>
       <span id="varslerStatus" class="muted"></span>
+      <p class="muted" style="margin-top:8px">Test-e-posten hopper over «baseline» og sender de beste treffene fra 🔔-søkene dine med én gang — for å sjekke at e-post og innhold fungerer.</p>
     </section>
 
     <!-- 2. Single ad -->
@@ -587,6 +589,15 @@
       st.textContent = ' Kjører …';
       const r = await (await fetch('/alerts/run', { method: 'POST' })).json();
       st.textContent = ` Sjekket ${r.checked} søk · ${r.newTotal} nye · ${r.emailed} e-post sendt`;
+    }
+    async function sendTestEmail() {
+      const st = document.getElementById('varslerStatus');
+      st.textContent = ' Sender test …';
+      const res = await fetch('/alerts/test', { method: 'POST' });
+      const r = await res.json();
+      if (!res.ok) { st.textContent = ' ' + (r.error || 'Feil ved sending'); return; }
+      const how = r.sent ? `sendt til ${r.to}` : 'logget i konsollen (SMTP ikke satt)';
+      st.textContent = ` Test: ${r.checked} 🔔-søk · ${r.hits} treff · ${how}`;
     }
 
     async function loadSaved() {

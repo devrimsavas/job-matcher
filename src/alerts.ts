@@ -79,3 +79,53 @@ export async function runAlerts(): Promise<{ checked: number; emailed: number; n
 
   return { checked: alertSearches.length, emailed, newTotal };
 }
+
+// Test run: ignores the baseline/seen-ids logic and emails the current best
+// matches right away, so the user can verify SMTP + content without waiting for
+// a new ad to appear. Never touches seenIds, so it can't disturb real alerts.
+export async function runAlertsTest(): Promise<{ checked: number; hits: number; sent: boolean; to: string }> {
+  const settings = getSettings();
+  const to = settings.notifyEmail;
+  if (!to) throw new Error('Ingen varslings-e-post satt (sett den under Varsler først)');
+
+  const minScore = settings.minScore ?? 50;
+  const profile = getProfile();
+  const extractor = new RuleBasedExtractor(getSkills());
+  const alertSearches = getSearches().filter((s) => s.alert);
+
+  const all: Hit[] = [];
+  for (const s of alertSearches) {
+    const src = new NavFeedSource({
+      token: process.env.NAV_FEED_TOKEN,
+      lookbackDays: s.days && s.days > 0 ? s.days : 7,
+      maxPages: 120,
+    });
+    const ads = await src.fetchRecent(50, { query: s.query, location: s.location, category: s.category });
+    for (const ad of ads) {
+      const detected = await extractor.extract(ad.text);
+      const r = match(detected, profile);
+      if (r.score >= minScore) {
+        all.push({ id: ad.id, score: r.score, title: ad.title, company: ad.company, url: ad.url });
+      }
+    }
+  }
+
+  // Dedupe across searches, keep the best scores first, cap the test digest.
+  const byId = new Map<string, Hit>();
+  for (const h of all) if (!byId.has(h.id) || byId.get(h.id)!.score < h.score) byId.set(h.id, h);
+  const hits = [...byId.values()].sort((a, b) => b.score - a.score).slice(0, 10);
+
+  const t = transport();
+  const subject = `[TEST] ${hits.length} treff — Job Matcher varsel`;
+  const body = hits.length
+    ? hits.map((h) => `${h.score}%  ${h.title} — ${h.company}\n${h.url}`).join('\n\n')
+    : `Ingen treff over ${minScore}% i varslingssøkene dine akkurat nå.\n`
+      + `(Dette er en test — e-postoppsettet fungerer hvis du leser denne meldingen.)`;
+
+  if (!t) {
+    console.log(`[alerts:test] SMTP not configured — would email ${to}\n${subject}\n\n${body}\n`);
+    return { checked: alertSearches.length, hits: hits.length, sent: false, to };
+  }
+  await t.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to, subject, text: body });
+  return { checked: alertSearches.length, hits: hits.length, sent: true, to };
+}
