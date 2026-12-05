@@ -531,8 +531,10 @@
     <!-- 4. About -->
     <section class="card" id="about" data-view="om">
       <h2>Om</h2>
-      <p>Et lite verktøy jeg har laget for mitt eget jobbsøk.</p>
-      <p><a class="proj-link" href="https://devrimdev.no" target="_blank">Se mine andre prosjekter &rarr;</a></p>
+      <p>Job Matcher henter norske stillingsannonser fra NAV og sammenligner dem mot ferdighetene dine — slik at du ser hva hver jobb krever, hva du har, og hva som mangler.</p>
+      <p>Tjenesten samler ikke inn personopplysninger. Vi lagrer kun e-posten du logger inn med, og ferdighetene og søkene du selv legger inn — og du kan slette alt når som helst under «Slett konto».</p>
+      <p>AI-matchingen (Gemini) gir de mest presise treffene, men koster per bruk. Siden dette er et personlig prosjekt, er AI-bruken for gjester holdt bevisst begrenset.</p>
+      <p><a class="proj-link" href="https://devrimdev.no" target="_blank">Flere prosjekter av meg &rarr;</a></p>
     </section>
   </div>
 
@@ -555,15 +557,22 @@
       const status = document.getElementById('tryStatus');
       const out = document.getElementById('tryResult');
       if (!text) { status.textContent = 'Lim inn en annonse først.'; return; }
-      status.textContent = provider === 'gemini' ? 'AI leser annonsen …' : 'Analyserer …';
-      out.innerHTML = '';
+      status.textContent = '';
+      const aiMsgs = ['KI-assistenten leser annonsen …', 'AI vurderer kravene …', 'Fortsatt i gang — noen sekunder til …'];
+      out.innerHTML = `<div class="loadrow" style="justify-content:flex-start"><span class="spinner"></span> <span id="tryMsg">${provider === 'gemini' ? aiMsgs[0] : 'Analyserer …'}</span></div>`;
+      let timer = null;
+      if (provider === 'gemini') {
+        let i = 1;
+        timer = setInterval(() => { const m = document.getElementById('tryMsg'); if (m) m.textContent = aiMsgs[Math.min(i++, aiMsgs.length - 1)]; }, 2500);
+      }
       try {
         const res = await fetch('/try/extract', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text, provider })
         });
         const data = await res.json();
-        if (!res.ok) { status.textContent = data.error || 'Noe gikk galt.'; return; }
+        if (timer) { clearInterval(timer); timer = null; }
+        if (!res.ok) { out.innerHTML = ''; status.textContent = data.error || 'Noe gikk galt.'; return; }
         status.textContent = '';
         if (!data.detected.length) { out.innerHTML = '<p class="muted">Fant ingen kjente ferdigheter i denne annonsen.</p>'; return; }
         const aiFound = data.detected.filter(d => !d.known);
@@ -576,6 +585,8 @@
             ? `<p class="try-note">✨ ${aiFound.length} ferdighet(er) AI fant utenfor standardordboken — det en enkel regelbasert skanning ville oversett.</p>`
             : `<p class="try-note">Logg inn for å matche disse mot <b>dine egne</b> ferdigheter og se poengsum.</p>`);
       } catch {
+        if (timer) clearInterval(timer);
+        out.innerHTML = '';
         status.textContent = 'Nettverksfeil. Prøv igjen.';
       }
     }
@@ -725,20 +736,34 @@
       const err = document.getElementById('fetchErr');
       const out = document.getElementById('ranked');
       err.textContent = '';
-      out.innerHTML = `<div class="loadbox"><div class="loadrow"><span class="spinner"></span> Laster inn stillinger …</div><div class="bar"><div class="bar-ind"></div></div></div>`;
-      const body = {
-        source: source.value, limit: Number(limit.value) || 50,
-        query: query.value || undefined,
-        days: Number(document.getElementById('days').value) || undefined,
-        location: document.getElementById('loc').value || undefined,
-        category: document.getElementById('cat').value || undefined,
-        provider: document.getElementById('fprovider').value
-      };
-      const res = await fetch('/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const data = await res.json();
-      if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'feil'; return; }
-      lastRanked = data;
-      renderRanked();
+      const provider = document.getElementById('fprovider').value;
+      // AI (Gemini) calls one model per ad, so it's slow — reassure the user with
+      // rotating messages so a long wait doesn't look like a freeze.
+      const aiMsgs = ['KI-assistenten leser annonsene …', 'AI vurderer hver annonse — dette tar litt tid …', 'Fortsatt i gang, vent litt …', 'Nesten der …'];
+      const first = provider === 'gemini' ? aiMsgs[0] : 'Laster inn stillinger …';
+      out.innerHTML = `<div class="loadbox"><div class="loadrow"><span class="spinner"></span> <span id="loadMsg">${first}</span></div><div class="bar"><div class="bar-ind"></div></div></div>`;
+      let timer = null;
+      if (provider === 'gemini') {
+        let i = 1;
+        timer = setInterval(() => { const m = document.getElementById('loadMsg'); if (m) m.textContent = aiMsgs[Math.min(i++, aiMsgs.length - 1)]; }, 3500);
+      }
+      try {
+        const body = {
+          source: source.value, limit: Number(limit.value) || 50,
+          query: query.value || undefined,
+          days: Number(document.getElementById('days').value) || undefined,
+          location: document.getElementById('loc').value || undefined,
+          category: document.getElementById('cat').value || undefined,
+          provider
+        };
+        const res = await fetch('/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'feil'; return; }
+        lastRanked = data;
+        renderRanked();
+      } finally {
+        if (timer) clearInterval(timer);
+      }
     }
 
     // Format an ISO date to Norwegian short date; pass through non-dates ("Snarest").
