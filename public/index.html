@@ -33,6 +33,7 @@
     .nav-links { display:flex; gap:4px; margin-left:auto; align-items:center; }
     .nav-links a { color:var(--muted); text-decoration:none; font-size:.9rem; padding:7px 12px; border-radius:8px; }
     .nav-links a:hover { color:var(--text); background:color-mix(in srgb, var(--accent) 12%, transparent); }
+    .nav-links a.active-nav { color:var(--text); background:color-mix(in srgb, var(--accent) 16%, transparent); }
     .theme-btn { background:transparent; border:1px solid var(--border); color:var(--text);
       border-radius:8px; width:38px; height:34px; cursor:pointer; font-size:1rem; margin-left:6px; }
 
@@ -146,9 +147,12 @@
         Job Matcher
       </span>
       <div class="nav-links">
-        <a href="#top">Hjem</a>
-        <a href="#how">Slik fungerer det</a>
-        <a href="#about">Om</a>
+        <a href="#" data-nav="sok" onclick="showView('sok');return false">Søk</a>
+        <a href="#" data-nav="lagret" onclick="showView('lagret');return false">Lagret</a>
+        <a href="#" data-nav="profil" onclick="showView('profil');return false">Profil</a>
+        <a href="#" data-nav="enkelt" onclick="showView('enkelt');return false">Enkelt annonse</a>
+        <a href="#" data-nav="how" onclick="showView('how');return false">Slik fungerer det</a>
+        <a href="#" data-nav="om" onclick="showView('om');return false">Om</a>
         <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Bytt lyst/mørkt">☀️</button>
       </div>
     </div>
@@ -161,7 +165,7 @@
 
   <div class="wrap">
     <!-- 1. The list first -->
-    <section class="card">
+    <section class="card" data-view="sok">
       <h2>Hent og ranger fra en kilde <span class="tag">hoved</span></h2>
       <div id="savedSearches" class="saved-searches"></div>
       <div class="row">
@@ -188,13 +192,13 @@
     </section>
 
     <!-- Saved jobs -->
-    <section class="card" id="saved">
+    <section class="card" id="saved" data-view="lagret">
       <h2>Lagrede stillinger</h2>
       <div id="savedList"></div>
     </section>
 
     <!-- Alerts -->
-    <section class="card" id="varsler">
+    <section class="card" id="varsler" data-view="lagret">
       <h2>Varsler</h2>
       <p class="muted">Få e-post når nye stillinger matcher et lagret søk. Slå på 🔔 på søkene du vil varsles om (over, ved «Lagrede søk»).</p>
       <div class="row">
@@ -207,7 +211,7 @@
     </section>
 
     <!-- 2. Single ad -->
-    <section class="card">
+    <section class="card" data-view="enkelt">
       <h2>Sjekk én enkelt annonse</h2>
       <div class="row">
         <div><label>Arbeidsgiver</label><input id="company" placeholder="Lindum AS" /></div>
@@ -223,7 +227,7 @@
     </section>
 
     <!-- How it works -->
-    <section class="card" id="how">
+    <section class="card" id="how" data-view="how">
       <h2>Slik fungerer matchingen</h2>
       <div class="how-grid">
         <div class="how-col">
@@ -266,7 +270,7 @@
     </section>
 
     <!-- Skills from CV -->
-    <section class="card">
+    <section class="card" data-view="profil">
       <h2>Ferdigheter fra CV</h2>
       <p class="muted">Lim inn CV-teksten din, så henter vi ut ferdighetene og legger de kjente rett i profilen. Gemini finner flest, men regelbasert holder for å fylle profilen.</p>
       <textarea id="cvText" placeholder="Lim inn CV-en din her …"></textarea>
@@ -278,13 +282,13 @@
     </section>
 
     <!-- 3. Skills -->
-    <section class="card">
+    <section class="card" data-view="profil">
       <h2>Dine ferdigheter</h2>
       <p class="muted">Klikk på en ferdighet for å slå av/på om du har den. Lagres automatisk.</p>
       <div id="profileChips"></div>
     </section>
 
-    <section class="card">
+    <section class="card" data-view="profil">
       <h2>Legg til en ferdighet</h2>
       <div class="row">
         <div><label>Id</label><input id="sId" placeholder="rust" /></div>
@@ -299,7 +303,7 @@
     </section>
 
     <!-- 4. About -->
-    <section class="card" id="about">
+    <section class="card" id="about" data-view="om">
       <h2>Om</h2>
       <p>Et lite verktøy jeg har laget for mitt eget jobbsøk.</p>
       <p><a class="proj-link" href="https://devrimdev.no" target="_blank">Se mine andre prosjekter &rarr;</a></p>
@@ -317,6 +321,17 @@
     let skills = [], profile = { skillIds: [] }, lastRanked = [], savedIds = new Set(), cvKnownIds = [], searchList = [];
 
     const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+    // Simple tabbed views — show one group of cards at a time.
+    function showView(name) {
+      document.querySelectorAll('[data-view]').forEach(el => {
+        el.style.display = (el.getAttribute('data-view') === name) ? '' : 'none';
+      });
+      document.querySelectorAll('.nav-links a[data-nav]').forEach(a => {
+        a.classList.toggle('active-nav', a.getAttribute('data-nav') === name);
+      });
+      window.scrollTo(0, 0);
+    }
 
     function exportPdf() {
       if (!lastRanked.length) { alert('Hent og ranger først.'); return; }
@@ -673,6 +688,7 @@
     loadSaved();
     loadSearches();
     loadSettings();
+    showView('sok');
   </script>
 </body>
 </html>
