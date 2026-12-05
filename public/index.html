@@ -138,37 +138,49 @@
     .ic-rule { color:var(--muted); }
     .brand-ic { border-radius:7px; display:block; }
     /* auth: login screen + gating */
-    #login { display:none; min-height:100vh; align-items:center; justify-content:center; padding:24px; box-sizing:border-box; }
-    #login .login-card { width:100%; max-width:400px; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:32px 28px; box-shadow:0 10px 40px rgba(0,0,0,.25); }
-    #login .login-brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:1.15rem; margin-bottom:18px; }
-    #login h2 { margin:0 0 6px; font-size:1.25rem; }
-    #login p.muted { margin:0 0 18px; }
-    #login input { width:100%; box-sizing:border-box; margin:0 0 12px; padding:11px 13px; font-size:1rem; }
-    #login button { width:100%; padding:11px; font-size:1rem; }
-    #login #loginMsg { margin:14px 0 0; min-height:1.2em; }
+    /* login card (shown as a view) */
+    .login-card { width:100%; max-width:420px; margin:8px auto; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:32px 28px; box-shadow:0 10px 40px rgba(0,0,0,.25); }
+    .login-card .login-brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:1.15rem; margin-bottom:18px; }
+    .login-card h2 { margin:0 0 6px; font-size:1.25rem; }
+    .login-card p.muted { margin:0 0 18px; }
+    .login-card input { width:100%; box-sizing:border-box; margin:0 0 12px; padding:11px 13px; font-size:1rem; }
+    .login-card button { width:100%; padding:11px; font-size:1rem; }
+    .login-card #loginMsg { margin:14px 0 0; min-height:1.2em; }
+    /* navbar auth state */
     .nav-user { color:var(--muted); font-size:.85rem; margin-left:6px; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .logout-btn { background:transparent; border:1px solid var(--border); color:var(--text); font-size:.85rem; padding:6px 10px; border-radius:8px; cursor:pointer; }
+    .logout-btn, .login-nav-btn { background:transparent; border:1px solid var(--border); color:var(--text); font-size:.85rem; padding:6px 12px; border-radius:8px; cursor:pointer; text-decoration:none; }
+    .login-nav-btn { background:var(--accent); color:#fff; border-color:transparent; font-weight:600; }
     .logout-btn:hover { background:color-mix(in srgb, var(--accent) 12%, transparent); }
-    body.checking nav, body.checking .hero, body.checking .wrap, body.checking footer, body.checking #login { display:none; }
-    body.anon nav, body.anon .hero, body.anon .wrap, body.anon footer { display:none; }
-    body.anon #login { display:flex; }
+    .login-nav-btn:hover { filter:brightness(1.07); }
+    /* show the right nav bits per auth state */
+    body.checking .nav-protected, body.checking .nav-anon, body.checking .nav-authed { display:none; }
+    body.anon .nav-protected, body.anon .nav-authed { display:none; }
+    body:not(.anon):not(.checking) .nav-anon { display:none; }
+    body.checking .hero, body.checking .wrap, body.checking footer { display:none; }
+    /* landing (public) */
+    .landing-lead { font-size:1.05rem; color:var(--text); }
+    .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:18px 0; }
+    .step { background:color-mix(in srgb,var(--accent) 7%,transparent); border:1px solid var(--border); border-radius:12px; padding:16px; }
+    .step .step-n { display:inline-flex; width:26px; height:26px; align-items:center; justify-content:center; border-radius:50%; background:var(--accent); color:#fff; font-weight:700; font-size:.85rem; margin-bottom:8px; }
+    .step h4 { margin:0 0 4px; font-size:.98rem; }
+    .step p { margin:0; color:var(--muted); font-size:.88rem; }
+    .cta-row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:4px; }
+    .cta-btn { background:var(--accent); color:#fff; border:none; padding:12px 22px; border-radius:10px; font-size:1rem; font-weight:600; cursor:pointer; }
+    .cta-btn:hover { filter:brightness(1.07); }
+    /* static output preview on the landing */
+    .preview { border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-top:6px; }
+    .preview-row { display:grid; grid-template-columns:64px 1fr; gap:12px; padding:14px 16px; border-top:1px solid var(--border); align-items:start; }
+    .preview-row:first-child { border-top:none; }
+    .preview-score { font-weight:800; font-size:1.1rem; color:var(--accent); }
+    .preview-title { font-weight:600; margin-bottom:6px; }
+    .pv-chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .pv-chip { font-size:.78rem; padding:2px 8px; border-radius:999px; border:1px solid var(--border); }
+    .pv-have { color:#16a34a; border-color:color-mix(in srgb,#16a34a 40%,transparent); }
+    .pv-miss { color:#dc2626; border-color:color-mix(in srgb,#dc2626 40%,transparent); }
+    @media (max-width:640px){ .steps{ grid-template-columns:1fr; } }
   </style>
 </head>
 <body class="checking">
-  <div id="login">
-    <div class="login-card">
-      <div class="login-brand">
-        <svg class="brand-ic" width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2563eb"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Job Matcher
-      </div>
-      <h2>Logg inn</h2>
-      <p class="muted">Skriv inn e-posten din, så sender vi deg en innloggingslenke. Ingen passord.</p>
-      <input id="loginEmail" type="email" placeholder="deg@eksempel.no" autocomplete="email" onkeydown="if(event.key==='Enter')requestLogin()" />
-      <button onclick="requestLogin()">Send meg innloggingslenke</button>
-      <p id="loginMsg" class="muted"></p>
-    </div>
-  </div>
-
   <nav>
     <div class="nav-in">
       <span class="brand">
@@ -176,15 +188,16 @@
         Job Matcher
       </span>
       <div class="nav-links">
-        <a href="#" data-nav="sok" onclick="showView('sok');return false">Søk</a>
-        <a href="#" data-nav="lagret" onclick="showView('lagret');return false">Lagret</a>
-        <a href="#" data-nav="profil" onclick="showView('profil');return false">Profil</a>
-        <a href="#" data-nav="enkelt" onclick="showView('enkelt');return false">Enkelt annonse</a>
+        <a href="#" class="nav-protected" data-nav="sok" onclick="showView('sok');return false">Søk</a>
+        <a href="#" class="nav-protected" data-nav="lagret" onclick="showView('lagret');return false">Lagret</a>
+        <a href="#" class="nav-protected" data-nav="profil" onclick="showView('profil');return false">Profil</a>
+        <a href="#" class="nav-protected" data-nav="enkelt" onclick="showView('enkelt');return false">Enkelt annonse</a>
         <a href="#" data-nav="how" onclick="showView('how');return false">Slik fungerer det</a>
         <a href="#" data-nav="om" onclick="showView('om');return false">Om</a>
         <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Bytt lyst/mørkt">☀️</button>
-        <span class="nav-user" id="navUser"></span>
-        <button class="logout-btn" onclick="logout()" title="Logg ut">Logg ut</button>
+        <a href="#" class="login-nav-btn nav-anon" onclick="showView('login');return false">Logg inn</a>
+        <span class="nav-user nav-authed" id="navUser"></span>
+        <button class="logout-btn nav-authed" onclick="logout()" title="Logg ut">Logg ut</button>
       </div>
     </div>
   </nav>
@@ -195,6 +208,51 @@
   </div>
 
   <div class="wrap">
+    <!-- Landing (public) -->
+    <section class="card" data-view="landing">
+      <p class="landing-lead">Job Matcher henter ferske norske stillingsannonser fra NAV og sammenligner dem mot ferdighetene dine — så du ser med én gang hvilke jobber som passer, og nøyaktig hva du mangler for resten.</p>
+      <div class="steps">
+        <div class="step"><span class="step-n">1</span><h4>Hent annonser</h4><p>Ferske stillinger fra NAV, filtrert på nøkkelord, sted og kategori.</p></div>
+        <div class="step"><span class="step-n">2</span><h4>Match mot deg</h4><p>Hver annonse poengsettes mot ferdighetene i profilen din.</p></div>
+        <div class="step"><span class="step-n">3</span><h4>Se gapet &amp; få varsel</h4><p>Se hva som kreves, hva du har og hva som mangler — lagre søk og få e-post ved nye treff.</p></div>
+      </div>
+      <div class="preview">
+        <div class="preview-row">
+          <div class="preview-score">100%</div>
+          <div>
+            <div class="preview-title">Senior Backend-utvikler — Sperton Global AS</div>
+            <div class="pv-chips"><span class="pv-chip pv-have">Kotlin ✓</span><span class="pv-chip pv-have">Java ✓</span><span class="pv-chip pv-have">SQL ✓</span></div>
+          </div>
+        </div>
+        <div class="preview-row">
+          <div class="preview-score">67%</div>
+          <div>
+            <div class="preview-title">Utvikler backend/fullstack — Miljøfyrtårn</div>
+            <div class="pv-chips"><span class="pv-chip pv-have">TypeScript ✓</span><span class="pv-chip pv-have">Node ✓</span><span class="pv-chip pv-miss">Azure ✗</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="cta-row" style="margin-top:18px">
+        <button class="cta-btn" onclick="showView('login')">Logg inn / Kom i gang</button>
+        <a href="#" class="proj-link" onclick="showView('how');return false">Slik fungerer det &rarr;</a>
+      </div>
+    </section>
+
+    <!-- Login (public) -->
+    <section data-view="login">
+      <div class="login-card">
+        <div class="login-brand">
+          <svg class="brand-ic" width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2563eb"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Job Matcher
+        </div>
+        <h2>Logg inn</h2>
+        <p class="muted">Skriv inn e-posten din, så sender vi deg en innloggingslenke. Ingen passord.</p>
+        <input id="loginEmail" type="email" placeholder="deg@eksempel.no" autocomplete="email" onkeydown="if(event.key==='Enter')requestLogin()" />
+        <button onclick="requestLogin()">Send meg innloggingslenke</button>
+        <p id="loginMsg" class="muted"></p>
+      </div>
+    </section>
+
     <!-- 1. The list first -->
     <section class="card" data-view="sok">
       <h2>Hent og ranger fra en kilde <span class="tag">hoved</span></h2>
@@ -356,7 +414,10 @@
     const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
     // Simple tabbed views — show one group of cards at a time.
+    const PROTECTED_VIEWS = ['sok', 'lagret', 'profil', 'enkelt'];
     function showView(name) {
+      // Tool views require login; send guests to the login screen instead.
+      if (PROTECTED_VIEWS.includes(name) && !document.body.classList.contains('authed')) name = 'login';
       document.querySelectorAll('[data-view]').forEach(el => {
         el.style.display = (el.getAttribute('data-view') === name) ? '' : 'none';
       });
@@ -746,12 +807,14 @@
       let me = { user: null };
       try { me = await (await fetch('/auth/me')).json(); } catch { /* treat as logged out */ }
       if (!me.user) {
-        document.body.classList.remove('checking');
+        document.body.classList.remove('checking', 'authed');
         document.body.classList.add('anon');
+        showView('landing');
         return;
       }
       document.getElementById('navUser').textContent = me.user.email;
       document.body.classList.remove('checking', 'anon');
+      document.body.classList.add('authed');
       await load();
       loadSaved();
       loadSearches();
