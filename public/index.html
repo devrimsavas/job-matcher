@@ -91,6 +91,7 @@
     .search-chip .run { cursor:pointer; }
     .search-chip .x { cursor:pointer; margin-left:7px; color:var(--muted); font-weight:700; }
     .search-chip .x:hover { color:var(--bad); }
+    .search-chip .bell { cursor:pointer; margin-left:7px; }
     .muted { color:var(--muted); font-size:.82rem; }
     .err { color:var(--bad); font-size:.82rem; margin-left:8px; }
 
@@ -190,6 +191,19 @@
     <section class="card" id="saved">
       <h2>Lagrede stillinger</h2>
       <div id="savedList"></div>
+    </section>
+
+    <!-- Alerts -->
+    <section class="card" id="varsler">
+      <h2>Varsler</h2>
+      <p class="muted">Få e-post når nye stillinger matcher et lagret søk. Slå på 🔔 på søkene du vil varsles om (over, ved «Lagrede søk»).</p>
+      <div class="row">
+        <div><label>Varslings-e-post</label><input id="notifyEmail" type="email" placeholder="deg@eksempel.no" /></div>
+        <div><label>Min. poeng</label><input id="minScore" type="number" min="0" max="100" value="50" /></div>
+      </div>
+      <button onclick="saveVarsler()">Lagre varselinnstillinger</button>
+      <button class="ghost" onclick="runAlertsNow()">Kjør varsling nå</button>
+      <span id="varslerStatus" class="muted"></span>
     </section>
 
     <!-- 2. Single ad -->
@@ -499,7 +513,7 @@
       const el = document.getElementById('savedSearches');
       if (!searchList.length) { el.innerHTML = ''; return; }
       el.innerHTML = '<span class="muted" style="margin-right:4px">Lagrede søk:</span>' +
-        searchList.map(s => `<span class="chip search-chip"><span class="run" onclick="runSearch('${esc(s.id)}')">${esc(s.name || s.query || 'søk')}</span><span class="x" onclick="removeSearch('${esc(s.id)}')">×</span></span>`).join('');
+        searchList.map(s => `<span class="chip search-chip ${s.alert ? 'on' : ''}"><span class="run" onclick="runSearch('${esc(s.id)}')">${esc(s.name || s.query || 'søk')}</span><span class="bell" title="Varsel av/på" onclick="toggleAlert('${esc(s.id)}')">${s.alert ? '🔔' : '🔕'}</span><span class="x" onclick="removeSearch('${esc(s.id)}')">×</span></span>`).join('');
     }
     async function saveSearch() {
       const body = {
@@ -526,6 +540,38 @@
       document.getElementById('days').value = s.days || 7;
       if (s.provider) document.getElementById('fprovider').value = s.provider;
       fetchRank();
+    }
+
+    async function toggleAlert(id) {
+      const s = searchList.find(x => x.id === id);
+      if (!s) return;
+      await fetch('/searches/' + encodeURIComponent(id), {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ alert: !s.alert })
+      });
+      loadSearches();
+    }
+
+    async function loadSettings() {
+      const s = await (await fetch('/settings')).json();
+      document.getElementById('notifyEmail').value = s.notifyEmail || '';
+      document.getElementById('minScore').value = (s.minScore != null ? s.minScore : 50);
+    }
+    async function saveVarsler() {
+      const body = {
+        notifyEmail: document.getElementById('notifyEmail').value.trim(),
+        minScore: Number(document.getElementById('minScore').value) || 0
+      };
+      await fetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const st = document.getElementById('varslerStatus');
+      st.textContent = ' Lagret ✓';
+      setTimeout(() => { st.textContent = ''; }, 2000);
+    }
+    async function runAlertsNow() {
+      const st = document.getElementById('varslerStatus');
+      st.textContent = ' Kjører …';
+      const r = await (await fetch('/alerts/run', { method: 'POST' })).json();
+      st.textContent = ` Sjekket ${r.checked} søk · ${r.newTotal} nye · ${r.emailed} e-post sendt`;
     }
 
     async function loadSaved() {
@@ -626,6 +672,7 @@
     load();
     loadSaved();
     loadSearches();
+    loadSettings();
   </script>
 </body>
 </html>

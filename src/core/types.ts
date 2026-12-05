@@ -89,7 +89,15 @@ export interface SavedSearch {
   category?: string;
   days?: number;
   provider?: string;
+  alert?: boolean;        // email new matches for this search
+  seenIds?: string[];     // ad ids already notified (internal state)
   createdAt: string;
+}
+
+/** Global app settings (single-user for now; per-user later). */
+export interface Settings {
+  notifyEmail?: string;
+  minScore?: number;
 }
 
 /** A source that can pull recent job ads. New sources plug in behind this. */

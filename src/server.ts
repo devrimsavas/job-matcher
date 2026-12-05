@@ -10,8 +10,10 @@ import { cacheGet, cacheKey, cacheSet } from './cache.js';
 import {
   getSkills, getProfile, addSkill, updateSkill, deleteSkill, setProfile,
   getSaved, addSaved, removeSaved,
-  getSearches, addSearch, removeSearch,
+  getSearches, addSearch, removeSearch, updateSearch,
+  getSettings, setSettings,
 } from './store.js';
+import { runAlerts } from './alerts.js';
 
 export function createServer() {
   const app = express();
@@ -86,9 +88,26 @@ export function createServer() {
     try { return res.status(201).json(addSearch(req.body ?? {})); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
+  app.patch('/searches/:id', (req: Request, res: Response) => {
+    try {
+      const { alert } = req.body ?? {};
+      return res.json(updateSearch(String(req.params.id), { alert: Boolean(alert) }));
+    } catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
   app.delete('/searches/:id', (req: Request, res: Response) => {
     try { removeSearch(String(req.params.id)); return res.status(204).end(); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+
+  // --- settings + alerts ---
+  app.get('/settings', (_req, res) => res.json(getSettings()));
+  app.put('/settings', (req: Request, res: Response) => {
+    try { return res.json(setSettings(req.body ?? {})); }
+    catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+  app.post('/alerts/run', async (_req: Request, res: Response) => {
+    try { return res.json(await runAlerts()); }
+    catch (e) { return res.status(500).json({ error: (e as Error).message }); }
   });
 
   // --- profile ---

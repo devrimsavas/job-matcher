@@ -12,11 +12,13 @@
   "dependencies": {
     "dotenv": "^18.0.10",
     "express": "^4.19.2",
+    "nodemailer": "^10.6.3",
     "redis": "^4.7.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

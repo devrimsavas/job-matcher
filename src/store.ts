@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Profile, SkillDef, SavedJob, SavedSearch } from './core/types.js';
+import type { Profile, SkillDef, SavedJob, SavedSearch, Settings } from './core/types.js';
 import { SKILLS } from './core/skills.js';
 import { defaultProfile } from './core/profile.js';
 
@@ -13,11 +13,13 @@ const skillsPath = join(dir, 'skills.json');
 const profilePath = join(dir, 'profile.json');
 const savedPath = join(dir, 'saved.json');
 const searchesPath = join(dir, 'searches.json');
+const settingsPath = join(dir, 'settings.json');
 
 let skills: SkillDef[] = [];
 let profile: Profile = { ...defaultProfile };
 let saved: SavedJob[] = [];
 let searches: SavedSearch[] = [];
+let settings: Settings = { notifyEmail: '', minScore: 50 };
 
 function load<T>(path: string, fallback: T): T {
   try {
@@ -32,11 +34,15 @@ export function initStore(): void {
   profile = load<Profile>(profilePath, { ...defaultProfile });
   saved = load<SavedJob[]>(savedPath, []);
   searches = load<SavedSearch[]>(searchesPath, []);
+  settings = load<Settings>(settingsPath, { notifyEmail: '', minScore: 50 });
   saveSkills();
   saveProfile();
   saveSaved();
   saveSearches();
+  saveSettings();
 }
+
+function saveSettings(): void { writeFileSync(settingsPath, JSON.stringify(settings, null, 2)); }
 
 function saveSkills(): void { writeFileSync(skillsPath, JSON.stringify(skills, null, 2)); }
 function saveProfile(): void { writeFileSync(profilePath, JSON.stringify(profile, null, 2)); }
@@ -135,4 +141,22 @@ export function removeSearch(id: string): void {
   searches = searches.filter((s) => s.id !== id);
   if (searches.length === before) throw new Error(`search "${id}" not found`);
   saveSearches();
+}
+
+export function updateSearch(id: string, patch: Partial<SavedSearch>): SavedSearch {
+  const i = searches.findIndex((s) => s.id === id);
+  if (i < 0) throw new Error(`search "${id}" not found`);
+  searches[i] = { ...searches[i], ...patch, id: searches[i].id };
+  saveSearches();
+  return searches[i];
+}
+
+// --- settings ---
+export const getSettings = (): Settings => settings;
+
+export function setSettings(p: Partial<Settings>): Settings {
+  if (typeof p.notifyEmail === 'string') settings.notifyEmail = p.notifyEmail.trim();
+  if (typeof p.minScore === 'number') settings.minScore = p.minScore;
+  saveSettings();
+  return settings;
 }

@@ -4,4 +4,12 @@ PORT=3000
 # NAV_LOOKBACK_DAYS=7                   # how many days of ads to scan (default 7; raise for more results)
 # REDIS_URL=redis://localhost:6379     # enables caching of extraction results
 # GEMINI_API_KEY=your_key_here         # enables the optional AI extractor
-# GEMINI_MODEL=gemini-1.5-flash
+# GEMINI_MODEL=gemini-2.5-flash
+#
+# --- email alerts (optional) ---
+# ALERT_INTERVAL_MINUTES=360            # how often to check saved searches (default 360 = 6h)
+# SMTP_HOST=smtp.gmail.com              # if unset, alert digests are printed to the console instead
+# SMTP_PORT=587
+# SMTP_USER=you@gmail.com
+# SMTP_PASS=your_app_password
+# SMTP_FROM=you@gmail.com
