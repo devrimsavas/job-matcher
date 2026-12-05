@@ -138,24 +138,32 @@
     .ic-rule { color:var(--muted); }
     .brand-ic { border-radius:7px; display:block; }
     /* auth: login screen + gating */
-    #login { display:none; max-width:420px; margin:72px auto; padding:0 16px; }
-    #login .card h2 { margin-top:0; }
-    #login input { width:100%; box-sizing:border-box; margin:10px 0; }
-    #login button { width:100%; }
+    #login { display:none; min-height:100vh; align-items:center; justify-content:center; padding:24px; box-sizing:border-box; }
+    #login .login-card { width:100%; max-width:400px; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:32px 28px; box-shadow:0 10px 40px rgba(0,0,0,.25); }
+    #login .login-brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:1.15rem; margin-bottom:18px; }
+    #login h2 { margin:0 0 6px; font-size:1.25rem; }
+    #login p.muted { margin:0 0 18px; }
+    #login input { width:100%; box-sizing:border-box; margin:0 0 12px; padding:11px 13px; font-size:1rem; }
+    #login button { width:100%; padding:11px; font-size:1rem; }
+    #login #loginMsg { margin:14px 0 0; min-height:1.2em; }
     .nav-user { color:var(--muted); font-size:.85rem; margin-left:6px; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .logout-btn { background:transparent; border:1px solid var(--border); color:var(--text); font-size:.85rem; padding:6px 10px; border-radius:8px; cursor:pointer; }
     .logout-btn:hover { background:color-mix(in srgb, var(--accent) 12%, transparent); }
-    body.checking nav, body.checking .hero, body.checking .wrap, body.checking #login { display:none; }
-    body.anon nav, body.anon .hero, body.anon .wrap { display:none; }
-    body.anon #login { display:block; }
+    body.checking nav, body.checking .hero, body.checking .wrap, body.checking footer, body.checking #login { display:none; }
+    body.anon nav, body.anon .hero, body.anon .wrap, body.anon footer { display:none; }
+    body.anon #login { display:flex; }
   </style>
 </head>
 <body class="checking">
   <div id="login">
-    <div class="card">
-      <h2>Logg inn på Job Matcher</h2>
+    <div class="login-card">
+      <div class="login-brand">
+        <svg class="brand-ic" width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2563eb"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Job Matcher
+      </div>
+      <h2>Logg inn</h2>
       <p class="muted">Skriv inn e-posten din, så sender vi deg en innloggingslenke. Ingen passord.</p>
-      <input id="loginEmail" type="email" placeholder="deg@eksempel.no" autocomplete="email" />
+      <input id="loginEmail" type="email" placeholder="deg@eksempel.no" autocomplete="email" onkeydown="if(event.key==='Enter')requestLogin()" />
       <button onclick="requestLogin()">Send meg innloggingslenke</button>
       <p id="loginMsg" class="muted"></p>
     </div>
