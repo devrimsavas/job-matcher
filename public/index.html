@@ -54,6 +54,8 @@
       pointer-events:none; z-index:0; }
     .hero h1, .hero p { position:relative; z-index:1; }
     .hero p { color:var(--muted); margin:0; max-width:620px; }
+    .hero-tag { position:relative; z-index:1; margin-top:14px; font-size:.9rem; color:var(--muted); display:inline-flex; align-items:center; gap:9px; }
+    .hero-tag span { background:color-mix(in srgb,var(--accent) 15%,transparent); color:var(--accent); font-weight:700; padding:3px 11px; border-radius:999px; font-size:.8rem; }
     /* subtle, professional entrance animation (respects reduced motion) */
     @keyframes fadeInUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
     @media (prefers-reduced-motion: no-preference) {
@@ -170,12 +172,13 @@
     .login-card #loginMsg { margin:14px 0 0; min-height:1.2em; }
     /* navbar auth state */
     .nav-user { color:var(--muted); font-size:.85rem; margin-left:6px; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .logout-btn, .login-nav-btn { background:transparent; border:1px solid var(--border); color:var(--text); font-size:.85rem; padding:6px 12px; border-radius:8px; cursor:pointer; text-decoration:none; }
-    .login-nav-btn { background:var(--accent); color:#fff; border-color:transparent; font-weight:600; }
+    .logout-btn { background:transparent; border:1px solid var(--border); color:var(--text); font-size:.85rem; padding:6px 12px; border-radius:8px; cursor:pointer; }
     .logout-btn:hover { background:color-mix(in srgb, var(--accent) 12%, transparent); }
+    .login-nav-btn { font-size:.85rem; padding:7px 14px; border-radius:8px; font-weight:700; background:var(--accent); border:1px solid transparent; text-decoration:none; }
+    .nav-links a.login-nav-btn { color:#fff; }
+    .nav-links a.login-nav-btn:hover { color:#fff; background:var(--accent); filter:brightness(1.12); }
     .danger-btn { background:#dc2626; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer; }
     .danger-btn:hover { filter:brightness(1.08); }
-    .login-nav-btn:hover { filter:brightness(1.07); }
     /* show the right nav bits per auth state */
     body.checking .nav-protected, body.checking .nav-anon, body.checking .nav-authed { display:none; }
     body.anon .nav-protected, body.anon .nav-authed { display:none; }
@@ -247,7 +250,7 @@
         <a href="#" class="nav-protected" data-nav="enkelt" onclick="showView('enkelt');return false">Enkelt annonse</a>
         <a href="#" data-nav="how" onclick="showView('how');return false">Slik fungerer det</a>
         <a href="#" data-nav="om" onclick="showView('om');return false">Om</a>
-        <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Bytt lyst/mørkt">☀️</button>
+        <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Bytt lyst/mørkt" aria-label="Bytt lyst/mørkt"></button>
         <a href="#" class="login-nav-btn nav-anon" onclick="showView('login');return false">Logg inn</a>
         <span class="nav-user nav-authed" id="navUser"></span>
         <button class="logout-btn nav-authed" onclick="logout()" title="Logg ut">Logg ut</button>
@@ -258,6 +261,7 @@
   <div id="top" class="hero">
     <h1>Finn jobbene som <span class="grad">passer deg</span></h1>
     <p>Hent ferske norske stillingsannonser, poengsett dem mot ferdighetene dine, og se nøyaktig hva hver annonse krever, hva du har, og hva som mangler.</p>
+    <div class="hero-tag"><span>⚡ AI-drevet</span> presise treff på det jobben faktisk krever</div>
   </div>
 
   <div class="wrap">
@@ -632,7 +636,9 @@
       document.documentElement.dataset.theme = t;
       try { localStorage.setItem('jm-theme', t); } catch {}
       const b = document.getElementById('themeBtn');
-      if (b) b.textContent = t === 'light' ? '🌙' : '☀️';
+      if (b) b.innerHTML = t === 'light'
+        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>'
+        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
     }
     function toggleTheme() {
       setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
