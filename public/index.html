@@ -206,6 +206,12 @@
     .sr-x { background:transparent; border:none; color:var(--muted); font-size:1.2rem; line-height:1; cursor:pointer; padding:0 4px; }
     .sr-x:hover { color:var(--bad); }
     .empty-note { color:var(--muted); font-size:.88rem; padding:4px 0; }
+    .sr-date { color:var(--muted); font-size:.8rem; white-space:nowrap; }
+    .varsel-note { display:block; width:100%; margin:12px 0 0; color:var(--muted); font-size:.85rem; }
+    .varsel-note b { color:var(--text); }
+    .list-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:8px 0 12px; }
+    .hint-strong { color:var(--text); font-size:.92rem; font-weight:500; }
+    .hint-strong b { color:var(--accent); }
     /* show the right nav bits per auth state */
     body.checking .nav-protected, body.checking .nav-anon, body.checking .nav-authed { display:none; }
     body.anon .nav-protected, body.anon .nav-authed { display:none; }
@@ -374,6 +380,7 @@
         <button class="cta-btn" onclick="showView('login')">Logg inn / Kom i gang</button>
         <a href="#" class="proj-link" onclick="showView('how');return false">Slik fungerer det &rarr;</a>
       </div>
+      <p class="muted" style="margin:12px 0 0">Ingen konto eller passord nødvendig — skriv inn e-posten din, så får du en innloggingslenke du bare klikker på.</p>
     </section>
 
     <!-- Login (public) -->
@@ -414,6 +421,7 @@
           <option value="new">Nyeste</option>
         </select>
       </label>
+      <p class="varsel-note">🔔 <b>Lag varsel</b> lagrer dette søket og sender deg e-post når det kommer <b>nye</b> stillinger som matcher det. (Jobbene i listen lagrer du med ☆.)</p>
       <span id="fetchErr" class="err"></span>
       <div id="ranked"></div>
     </section>
@@ -518,6 +526,7 @@
     <section class="card" data-view="profil">
       <h2>Dine ferdigheter</h2>
       <p class="muted">Klikk på en ferdighet for å slå av/på om du har den. Lagres automatisk.</p>
+      <p class="muted">Appen er laget med tanke på utviklere, men den passer for alle yrker: slett gjerne disse og legg inn <b>dine egne</b> ferdigheter — f.eks. rett fra CV-en din (se «Ferdigheter fra CV» over).</p>
       <div id="profileChips"></div>
     </section>
 
@@ -809,7 +818,12 @@
         ? `<div class="result-info">Filter: <b>${esc(kw)}</b>${locBit}${catBit} · ${data.length} annonser · siste ${daysV} dager · ${esc(ext)}</div>`
         : `<div class="result-info warn">⚠ Ingen nøkkelord valgt — viser alle ferske stillinger${locBit}${catBit} (${data.length}). Legg til et nøkkelord som «backend, utvikler» for å snevre inn.</div>`;
       if (!data.length) { out.innerHTML = head + '<p class="muted">Ingen stillinger funnet.</p>'; return; }
-      const hint = '<p class="muted" style="margin:6px 0 10px">💡 Trykk <b>☆ Lagre jobb</b> på en rad for å lagre jobben under <b>Lagret</b>.</p>';
+      const toSave = data.filter(a => a.id && !savedIds.has(a.id)).length;
+      const hint = `<div class="list-actions">
+        <button class="ghost" onclick="saveAll()">☆ Lagre alle${toSave ? ' (' + toSave + ')' : ''}</button>
+        <span class="hint-strong">💡 Eller trykk <b>☆ Lagre jobb</b> på en enkelt rad for å lagre én. Lagres under <b>Lagret</b>.</span>
+        <span id="listMsg" class="muted"></span>
+      </div>`;
       const names = arr => (arr && arr.length ? arr.map(x => esc(x.label)).join(', ') : '—');
       const meta = a => {
         const bits = [];
@@ -844,6 +858,7 @@
       el.innerHTML = searchList.map(s => `
         <div class="search-row">
           <span class="sr-name">${esc(s.name || s.query || 'søk')}</span>
+          <span class="sr-date" title="Lagret">${s.createdAt ? esc(fmtDate(s.createdAt)) : ''}</span>
           <button class="sr-run" title="Kjør dette søket på Søk-fanen" onclick="runSearch('${esc(s.id)}')">Kjør</button>
           <button class="sr-bell ${s.alert ? 'on' : ''}" onclick="toggleAlert('${esc(s.id)}')">${s.alert ? '🔔 Varsel på' : '🔕 Varsel av'}</button>
           <button class="sr-x" title="Slett søket" onclick="removeSearch('${esc(s.id)}')">×</button>
@@ -960,6 +975,27 @@
       renderRanked();
     }
 
+    // Save every job in the current result list at once.
+    async function saveAll() {
+      const jobs = (lastRanked || []).filter(a => a.id && !savedIds.has(a.id));
+      if (!jobs.length) { const m = document.getElementById('listMsg'); if (m) m.textContent = ' Alt er allerede lagret.'; return; }
+      for (const a of jobs) {
+        const body = {
+          id: a.id, company: a.company, title: a.title, url: a.url,
+          location: a.location, category: a.category, deadline: a.deadline, workType: a.workType,
+          score: a.result.score,
+          missing: (a.result.missing || []).map(x => x.label),
+          matched: (a.result.matched || []).map(x => x.label)
+        };
+        await fetch('/saved', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        savedIds.add(a.id);
+      }
+      await loadSaved();
+      renderRanked();
+      const m = document.getElementById('listMsg');
+      if (m) { m.textContent = ` ✓ ${jobs.length} lagret under Lagret`; setTimeout(() => { m.textContent = ''; }, 5000); }
+    }
+
     async function analyzeCv() {
       const err = document.getElementById('cvErr'); err.textContent = '';
       const out = document.getElementById('cvResult');
@@ -1055,5 +1091,7 @@
     }
     initAuth();
   </script>
+  <!-- privacy-friendly, cookieless analytics -->
+  <script data-goatcounter="https://jobmatcher.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
