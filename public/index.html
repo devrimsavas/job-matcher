@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Job Matcher</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg:#0e1116; --bg2:#0b0e13; --panel:#161b22; --card:#11151c; --border:#2a3342;
@@ -14,16 +17,16 @@
     }
     html[data-theme="light"] {
       /* soft hospital palette (NovaMed-like): warm cream bg, navy text, teal accent, navy footer */
-      --bg:#f1eee7; --bg2:#eae6dd; --panel:#ffffff; --card:#faf8f3; --border:#e6e0d5;
-      --text:#213140; --muted:#6a7682; --accent:#15557f; --accent-2:#2a9d8f;
+      --bg:#f1eee7; --bg2:#eae6dd; --panel:#ffffff; --card:#faf8f3; --border:#d9d2c4;
+      --text:#1b2836; --muted:#4f5d6b; --accent:#15557f; --accent-2:#2a9d8f;
       --good:#2f8f4e; --bad:#c0392b; --nav:rgba(255,255,255,.9); --shadow:0 1px 3px rgba(60,70,90,.08);
       --footer-bg:#123a5a; --footer-fg:#c7d4e0; --footer-link:#8fd0c6;
     }
     * { box-sizing:border-box; }
     html { scroll-behavior:smooth; }
     body { margin:0; background:var(--bg); color:var(--text);
-      font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.5;
-      min-height:100vh; display:flex; flex-direction:column; }
+      font-family:"Source Sans 3",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.55;
+      min-height:100vh; display:flex; flex-direction:column; -webkit-font-smoothing:antialiased; }
 
     /* nav */
     nav { position:sticky; top:0; z-index:10; backdrop-filter:blur(10px);
@@ -36,14 +39,32 @@
     .nav-links a:hover { color:var(--text); background:color-mix(in srgb, var(--accent) 12%, transparent); }
     .nav-links a.active-nav { color:var(--text); background:color-mix(in srgb, var(--accent) 16%, transparent); }
     .theme-btn { background:transparent; border:1px solid var(--border); color:var(--text);
-      border-radius:8px; width:38px; height:34px; cursor:pointer; font-size:1rem; margin-left:6px; }
+      border-radius:8px; width:36px; height:36px; cursor:pointer; font-size:1rem; margin-left:6px;
+      display:inline-flex; align-items:center; justify-content:center; line-height:1; padding:0; }
+    .theme-btn:hover { background:color-mix(in srgb, var(--accent) 12%, transparent); }
 
     /* hero */
     .hero { max-width:1120px; margin:0 auto; padding:40px 24px 8px; }
     .hero h1 { font-size:2rem; margin:0 0 8px; letter-spacing:-.5px; }
     .hero h1 .grad { background:linear-gradient(135deg,var(--accent),var(--accent-2));
       -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .hero { position:relative; overflow:hidden; }
+    .hero::before { content:""; position:absolute; top:-80px; right:-40px; width:320px; height:320px; border-radius:50%;
+      background:radial-gradient(circle, color-mix(in srgb,var(--accent) 16%, transparent), transparent 70%);
+      pointer-events:none; z-index:0; }
+    .hero h1, .hero p { position:relative; z-index:1; }
     .hero p { color:var(--muted); margin:0; max-width:620px; }
+    /* subtle, professional entrance animation (respects reduced motion) */
+    @keyframes fadeInUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+    @media (prefers-reduced-motion: no-preference) {
+      .hero, section.card { animation:fadeInUp .45s ease both; }
+      .feat, .step, .method { animation:fadeInUp .5s ease both; }
+      .features .feat:nth-child(2){ animation-delay:.06s; }
+      .features .feat:nth-child(3){ animation-delay:.12s; }
+      .features .feat:nth-child(4){ animation-delay:.18s; }
+      .steps .step:nth-child(2){ animation-delay:.08s; }
+      .steps .step:nth-child(3){ animation-delay:.16s; }
+    }
 
     .wrap { max-width:1120px; margin:0 auto; padding:16px 24px 40px; width:100%; box-sizing:border-box; flex:1 0 auto; }
     section.card { background:var(--panel); border:1px solid var(--border); border-radius:14px;
