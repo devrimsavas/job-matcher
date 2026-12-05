@@ -8,7 +8,7 @@
 import type { Express, Request, Response, NextFunction } from 'express';
 import {
   getUserByEmail, createUser, createLoginToken, consumeLoginToken,
-  createSession, deleteSession, getSessionUser,
+  createSession, deleteSession, getSessionUser, deleteUser,
 } from './store.js';
 import { sendMail } from './mailer.js';
 
@@ -75,6 +75,17 @@ export function registerAuthRoutes(app: Express): void {
   app.post('/auth/logout', (req: Request, res: Response) => {
     const sid = req.cookies?.[SESSION_COOKIE];
     if (sid) deleteSession(sid);
+    res.clearCookie(SESSION_COOKIE);
+    return res.json({ ok: true });
+  });
+
+  // GDPR: delete the logged-in account and ALL its data (skills, profile, saved
+  // jobs, searches, sessions — via ON DELETE CASCADE). Guarded here because auth
+  // routes are registered before the global requireAuth middleware.
+  app.delete('/auth/account', (req: Request, res: Response) => {
+    const userId = (req as any).userId as string | undefined;
+    if (!userId) return res.status(401).json({ error: 'auth required' });
+    deleteUser(userId);
     res.clearCookie(SESSION_COOKIE);
     return res.json({ ok: true });
   });

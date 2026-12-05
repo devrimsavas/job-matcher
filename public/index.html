@@ -152,6 +152,8 @@
     .logout-btn, .login-nav-btn { background:transparent; border:1px solid var(--border); color:var(--text); font-size:.85rem; padding:6px 12px; border-radius:8px; cursor:pointer; text-decoration:none; }
     .login-nav-btn { background:var(--accent); color:#fff; border-color:transparent; font-weight:600; }
     .logout-btn:hover { background:color-mix(in srgb, var(--accent) 12%, transparent); }
+    .danger-btn { background:#dc2626; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer; }
+    .danger-btn:hover { filter:brightness(1.08); }
     .login-nav-btn:hover { filter:brightness(1.07); }
     /* show the right nav bits per auth state */
     body.checking .nav-protected, body.checking .nav-anon, body.checking .nav-authed { display:none; }
@@ -392,6 +394,13 @@
       </div>
       <button class="ghost" onclick="addSkill()">Legg til</button>
       <span id="skillErr" class="err"></span>
+    </section>
+
+    <section class="card" data-view="profil">
+      <h2>Slett konto</h2>
+      <p class="muted">Dette sletter kontoen din og alle data — ferdigheter, profil, lagrede jobber og lagrede søk. Handlingen kan ikke angres.</p>
+      <button class="danger-btn" onclick="deleteAccount()">Slett konto</button>
+      <span id="deleteMsg" class="err"></span>
     </section>
 
     <!-- 4. About -->
@@ -803,6 +812,12 @@
     async function logout() {
       await fetch('/auth/logout', { method: 'POST' });
       location.reload();
+    }
+    async function deleteAccount() {
+      if (!confirm('Slette kontoen din og alle data? Dette kan ikke angres.')) return;
+      const res = await fetch('/auth/account', { method: 'DELETE' });
+      if (res.ok) { location.reload(); return; }
+      document.getElementById('deleteMsg').textContent = 'Kunne ikke slette kontoen.';
     }
     async function initAuth() {
       let me = { user: null };
