@@ -196,6 +196,15 @@
     .nav-links a.login-nav-btn:hover { color:#fff; background:var(--accent); filter:brightness(1.12); }
     .danger-btn { background:#dc2626; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer; }
     .danger-btn:hover { filter:brightness(1.08); }
+    /* saved-search rows (alerts) */
+    .search-row { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--card); margin-bottom:8px; }
+    .search-row .sr-name { flex:1; font-weight:600; cursor:pointer; }
+    .search-row .sr-name:hover { color:var(--accent); }
+    .sr-bell { background:transparent; border:1px solid var(--border); color:var(--muted); font-size:.82rem; padding:5px 11px; border-radius:999px; cursor:pointer; white-space:nowrap; }
+    .sr-bell.on { border-color:var(--accent); color:var(--accent); font-weight:600; background:color-mix(in srgb,var(--accent) 10%,transparent); }
+    .sr-x { background:transparent; border:none; color:var(--muted); font-size:1.2rem; line-height:1; cursor:pointer; padding:0 4px; }
+    .sr-x:hover { color:var(--bad); }
+    .empty-note { color:var(--muted); font-size:.88rem; padding:4px 0; }
     /* show the right nav bits per auth state */
     body.checking .nav-protected, body.checking .nav-anon, body.checking .nav-authed { display:none; }
     body.anon .nav-protected, body.anon .nav-authed { display:none; }
@@ -384,7 +393,6 @@
     <!-- 1. The list first -->
     <section class="card" data-view="sok">
       <h2>Hent og ranger fra en kilde <span class="tag">hoved</span></h2>
-      <div id="savedSearches" class="saved-searches"></div>
       <div class="row">
         <div><label>Kilde</label><select id="source"><option value="nav">NAV (arbeidsplassen)</option></select></div>
         <div><label>Antall</label><input id="limit" type="number" value="50" min="2" max="200" /></div>
@@ -397,6 +405,7 @@
       <button onclick="fetchRank()">Hent og ranger</button>
       <button class="ghost" onclick="exportPdf()">Eksporter PDF</button>
       <button class="ghost" onclick="saveSearch()">Lagre søk</button>
+      <span id="saveSearchMsg" class="muted"></span>
       <label class="sort-label">Sorter:
         <select id="sort" onchange="renderRanked()">
           <option value="score">Poeng</option>
@@ -411,22 +420,26 @@
     <!-- Saved jobs -->
     <section class="card" id="saved" data-view="lagret">
       <h2>Lagrede stillinger</h2>
+      <p class="muted" style="margin:0 0 12px">Jobbene du har lagret med ☆ fra resultatlisten. Dette er bare en liste — varsler styres under «Varsler» nedenfor.</p>
       <div id="savedList"></div>
     </section>
 
-    <!-- Alerts -->
+    <!-- Alerts (everything in one place) -->
     <section class="card" id="varsler" data-view="lagret">
       <h2>Varsler</h2>
-      <p class="muted">Få e-post når nye stillinger matcher et lagret søk. Lagre et søk under <b>Søk</b>-fanen («Lagre søk»), og slå på 🔔 på det der i «Lagrede søk»-raden øverst.</p>
-      <div class="row">
+      <p class="muted" style="margin:0 0 14px">Få e-post når det dukker opp <b>nye</b> stillinger for et lagret søk. Lag et søk under <b>Søk</b>-fanen med «Lagre søk», og slå på varsel for det her.</p>
+
+      <h3 style="margin:0 0 8px">Dine lagrede søk</h3>
+      <div id="alertSearches"></div>
+
+      <div class="row" style="margin-top:16px">
         <div><label>Varsler sendes til</label><input id="notifyEmail" type="email" readonly title="Dette er kontoen din e-post" /></div>
-        <div><label>Min. poeng</label><input id="minScore" type="number" min="0" max="100" value="50" /></div>
+        <div><label>Min. poeng for varsel</label><input id="minScore" type="number" min="0" max="100" value="50" /></div>
       </div>
-      <button onclick="saveVarsler()">Lagre varselinnstillinger</button>
-      <button class="ghost" onclick="runAlertsNow()">Kjør varsling nå</button>
-      <button class="ghost" onclick="sendTestEmail()">Send test-e-post</button>
+      <button onclick="saveVarsler()">Lagre innstillinger</button>
+      <button class="ghost" onclick="sendTestEmail()">Send meg treff nå</button>
       <span id="varslerStatus" class="muted"></span>
-      <p class="muted" style="margin-top:8px">Test-e-posten hopper over «baseline» og sender de beste treffene fra 🔔-søkene dine med én gang — for å sjekke at e-post og innhold fungerer.</p>
+      <p class="muted" style="margin-top:8px">«Send meg treff nå» sender de beste treffene fra søkene med varsel på, med én gang — slik at du kan sjekke at e-posten fungerer. Vanlige varsler sendes automatisk når det kommer nye stillinger.</p>
     </section>
 
     <!-- 2. Single ad -->
@@ -820,10 +833,18 @@
       renderSearches();
     }
     function renderSearches() {
-      const el = document.getElementById('savedSearches');
-      if (!searchList.length) { el.innerHTML = ''; return; }
-      el.innerHTML = '<span class="muted" style="margin-right:4px">Lagrede søk:</span>' +
-        searchList.map(s => `<span class="chip search-chip ${s.alert ? 'on' : ''}"><span class="run" onclick="runSearch('${esc(s.id)}')">${esc(s.name || s.query || 'søk')}</span><span class="bell" title="Varsel av/på" onclick="toggleAlert('${esc(s.id)}')">${s.alert ? '🔔' : '🔕'}</span><span class="x" onclick="removeSearch('${esc(s.id)}')">×</span></span>`).join('');
+      const el = document.getElementById('alertSearches');
+      if (!el) return;
+      if (!searchList.length) {
+        el.innerHTML = '<p class="empty-note">Du har ingen lagrede søk ennå. Lag ett under <b>Søk</b>-fanen med «Lagre søk».</p>';
+        return;
+      }
+      el.innerHTML = searchList.map(s => `
+        <div class="search-row">
+          <span class="sr-name" title="Kjør dette søket" onclick="runSearch('${esc(s.id)}')">${esc(s.name || s.query || 'søk')}</span>
+          <button class="sr-bell ${s.alert ? 'on' : ''}" onclick="toggleAlert('${esc(s.id)}')">${s.alert ? '🔔 Varsel på' : '🔕 Varsel av'}</button>
+          <button class="sr-x" title="Slett søket" onclick="removeSearch('${esc(s.id)}')">×</button>
+        </div>`).join('');
     }
     async function saveSearch() {
       const body = {
@@ -835,7 +856,9 @@
         provider: document.getElementById('fprovider').value
       };
       await fetch('/searches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      loadSearches();
+      await loadSearches();
+      const m = document.getElementById('saveSearchMsg');
+      if (m) { m.textContent = ' Lagret ✓ — slå på varsel under Lagret → Varsler'; setTimeout(() => { m.textContent = ''; }, 4000); }
     }
     async function removeSearch(id) {
       await fetch('/searches/' + encodeURIComponent(id), { method: 'DELETE' });
@@ -844,6 +867,7 @@
     function runSearch(id) {
       const s = searchList.find(x => x.id === id);
       if (!s) return;
+      showView('sok'); // searches live under Varsler (Lagret); jump to Søk to show results
       document.getElementById('query').value = s.query || '';
       document.getElementById('loc').value = s.location || '';
       document.getElementById('cat').value = s.category || '';
@@ -874,20 +898,14 @@
       st.textContent = ' Lagret ✓';
       setTimeout(() => { st.textContent = ''; }, 2000);
     }
-    async function runAlertsNow() {
-      const st = document.getElementById('varslerStatus');
-      st.textContent = ' Kjører …';
-      const r = await (await fetch('/alerts/run', { method: 'POST' })).json();
-      st.textContent = ` Sjekket ${r.checked} søk · ${r.newTotal} nye · ${r.emailed} e-post sendt`;
-    }
     async function sendTestEmail() {
       const st = document.getElementById('varslerStatus');
-      st.textContent = ' Sender test …';
+      st.textContent = ' Sender …';
       const res = await fetch('/alerts/test', { method: 'POST' });
       const r = await res.json();
       if (!res.ok) { st.textContent = ' ' + (r.error || 'Feil ved sending'); return; }
       const how = r.sent ? `sendt til ${r.to}` : 'logget i konsollen (SMTP ikke satt)';
-      st.textContent = ` Test: ${r.checked} 🔔-søk · ${r.hits} treff · ${how}`;
+      st.textContent = ` ${r.checked} søk med varsel · ${r.hits} treff · ${how}`;
     }
 
     async function loadSaved() {
