@@ -405,7 +405,7 @@
       </div>
       <button onclick="fetchRank()">Hent og ranger</button>
       <button class="ghost" onclick="exportPdf()">Eksporter PDF</button>
-      <button class="ghost" onclick="saveSearch()" title="Lagrer selve søket (for varsler) — ikke jobbene. Jobber lagrer du med «☆ Lagre jobb» i listen.">Lagre søket</button>
+      <button class="ghost" onclick="saveSearch()" title="Få e-post når nye stillinger matcher dette søket. For å lagre en JOBB: bruk ☆ Lagre jobb i listen under.">🔔 Lag varsel</button>
       <span id="saveSearchMsg" class="muted"></span>
       <label class="sort-label">Sorter:
         <select id="sort" onchange="renderRanked()">
@@ -809,6 +809,7 @@
         ? `<div class="result-info">Filter: <b>${esc(kw)}</b>${locBit}${catBit} · ${data.length} annonser · siste ${daysV} dager · ${esc(ext)}</div>`
         : `<div class="result-info warn">⚠ Ingen nøkkelord valgt — viser alle ferske stillinger${locBit}${catBit} (${data.length}). Legg til et nøkkelord som «backend, utvikler» for å snevre inn.</div>`;
       if (!data.length) { out.innerHTML = head + '<p class="muted">Ingen stillinger funnet.</p>'; return; }
+      const hint = '<p class="muted" style="margin:6px 0 10px">💡 Trykk <b>☆ Lagre jobb</b> på en rad for å lagre jobben under <b>Lagret</b>.</p>';
       const names = arr => (arr && arr.length ? arr.map(x => esc(x.label)).join(', ') : '—');
       const meta = a => {
         const bits = [];
@@ -816,7 +817,7 @@
         if (a.workType) bits.push(`🕒 ${esc(a.workType)}`);
         return bits.length ? `<div class="loc">${bits.join(' · ')}</div>` : '';
       };
-      out.innerHTML = head + `<div class="tablewrap"><table>
+      out.innerHTML = head + hint + `<div class="tablewrap"><table>
         <tr><th>Poeng</th><th>Arbeidsgiver</th><th>Tittel</th><th>Kreves av annonsen</th><th>Du har</th><th>Mangler</th></tr>
         ${data.map(a => `<tr>
           <td><b>${a.result.score}%</b>${a.id ? `<div><button class="save-btn ${savedIds.has(a.id) ? 'on' : ''}" onclick="saveJob('${esc(a.id)}')">${savedIds.has(a.id) ? '★ Lagret' : '☆ Lagre jobb'}</button></div>` : ''}</td>
@@ -857,10 +858,14 @@
         days: Number(document.getElementById('days').value) || undefined,
         provider: document.getElementById('fprovider').value
       };
-      await fetch('/searches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const created = await (await fetch('/searches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+      // "Lag varsel" creates the search AND turns the alert on right away.
+      if (created && created.id) {
+        await fetch('/searches/' + encodeURIComponent(created.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ alert: true }) });
+      }
       await loadSearches();
       const m = document.getElementById('saveSearchMsg');
-      if (m) { m.textContent = ' Lagret ✓ — slå på varsel under Lagret → Varsler'; setTimeout(() => { m.textContent = ''; }, 4000); }
+      if (m) { m.textContent = ' 🔔 Varsel opprettet — se Lagret → Varsler. (For å lagre en jobb: bruk ☆ i listen.)'; setTimeout(() => { m.textContent = ''; }, 6000); }
     }
     async function removeSearch(id) {
       await fetch('/searches/' + encodeURIComponent(id), { method: 'DELETE' });
