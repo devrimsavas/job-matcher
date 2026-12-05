@@ -29,7 +29,7 @@
     nav { position:sticky; top:0; z-index:10; backdrop-filter:blur(10px);
       background:var(--nav); border-bottom:1px solid var(--border); }
     .nav-in { max-width:1120px; margin:0 auto; padding:12px 24px; display:flex; align-items:center; gap:18px; }
-    .brand { font-weight:800; font-size:1.05rem; letter-spacing:.2px; display:flex; align-items:center; gap:8px; }
+    .brand { font-weight:800; font-size:1.05rem; letter-spacing:.2px; display:flex; align-items:center; gap:8px; color:inherit; text-decoration:none; cursor:pointer; }
     .brand .dot { width:10px; height:10px; border-radius:3px; background:linear-gradient(135deg,var(--accent),var(--accent-2)); }
     .nav-links { display:flex; gap:4px; margin-left:auto; align-items:center; }
     .nav-links a { color:var(--muted); text-decoration:none; font-size:.9rem; padding:7px 12px; border-radius:8px; }
@@ -181,15 +181,25 @@
     .pv-have { color:#16a34a; border-color:color-mix(in srgb,#16a34a 40%,transparent); }
     .pv-miss { color:#dc2626; border-color:color-mix(in srgb,#dc2626 40%,transparent); }
     @media (max-width:640px){ .steps{ grid-template-columns:1fr; } }
+    /* landing: matching-method showcase (AI vs rule-based) */
+    .methods { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:22px 0 6px; }
+    .method { position:relative; border:1px solid var(--border); border-radius:14px; padding:20px; background:var(--card); }
+    .method.ai { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 8%,var(--card)); }
+    .method .m-ic { color:var(--accent); margin-bottom:10px; }
+    .method h4 { margin:0 0 8px; font-size:1.05rem; }
+    .method ul { margin:0; padding-left:18px; color:var(--muted); font-size:.9rem; }
+    .method ul li { margin:4px 0; }
+    .method .m-badge { position:absolute; top:14px; right:14px; background:var(--accent); color:#fff; font-size:.72rem; font-weight:700; padding:3px 9px; border-radius:999px; }
+    @media (max-width:640px){ .methods{ grid-template-columns:1fr; } }
   </style>
 </head>
 <body class="checking">
   <nav>
     <div class="nav-in">
-      <span class="brand">
+      <a href="#" class="brand" onclick="goHome();return false" title="Hjem">
         <svg class="brand-ic" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2563eb"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         Job Matcher
-      </span>
+      </a>
       <div class="nav-links">
         <a href="#" class="nav-protected" data-nav="sok" onclick="showView('sok');return false">Søk</a>
         <a href="#" class="nav-protected" data-nav="lagret" onclick="showView('lagret');return false">Lagret</a>
@@ -219,6 +229,36 @@
         <div class="step"><span class="step-n">2</span><h4>Match mot deg</h4><p>Hver annonse poengsettes mot ferdighetene i profilen din.</p></div>
         <div class="step"><span class="step-n">3</span><h4>Se gapet &amp; få varsel</h4><p>Se hva som kreves, hva du har og hva som mangler — lagre søk og få e-post ved nye treff.</p></div>
       </div>
+
+      <h3 style="margin:22px 0 2px">To måter å lese annonsen på</h3>
+      <p class="muted" style="margin:0">Velg selv: rask og gratis, eller AI som leser annonsen som et menneske.</p>
+      <div class="methods">
+        <div class="method ai">
+          <span class="m-badge">AI</span>
+          <div class="m-ic">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1.3"/><circle cx="9" cy="13" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1.2" fill="currentColor" stroke="none"/><path d="M9.5 16.5h5"/><path d="M4 12H2.5M20 12h1.5"/></svg>
+          </div>
+          <h4>KI-assistent (Gemini)</h4>
+          <ul>
+            <li>Leser hele annonsen som et menneske</li>
+            <li>Finner også ferdigheter utenfor ordboken vår (C++, embedded, FPGA …)</li>
+            <li>Mest nøyaktig match mot det jobben faktisk krever</li>
+          </ul>
+        </div>
+        <div class="method">
+          <div class="m-ic">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4L5.3 5.3"/></svg>
+          </div>
+          <h4>Regelbasert</h4>
+          <ul>
+            <li>Rask, gratis og uten nett</li>
+            <li>Matcher mot en fast ferdighetsordbok med aliaser</li>
+            <li>Ser bare ferdigheter som allerede finnes i ordboken</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 style="margin:22px 0 8px">Slik ser resultatet ut</h3>
       <div class="preview">
         <div class="preview-row">
           <div class="preview-score">100%</div>
@@ -423,6 +463,10 @@
 
     const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
+    // Brand/logo click → home (the tool for signed-in users, the landing for guests).
+    function goHome() {
+      showView(document.body.classList.contains('authed') ? 'sok' : 'landing');
+    }
     // Simple tabbed views — show one group of cards at a time.
     const PROTECTED_VIEWS = ['sok', 'lagret', 'profil', 'enkelt'];
     function showView(name) {
