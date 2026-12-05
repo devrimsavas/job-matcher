@@ -1,0 +1,18 @@
+services:
+  job-matcher:
+    build: .
+    image: job-matcher
+    container_name: job-matcher
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env            # NAV_FEED_TOKEN, GEMINI_API_KEY, SMTP_*, APP_URL, ADMIN_EMAIL, TRY_GEMINI ...
+    environment:
+      - NODE_ENV=production
+      - DATA_DIR=/data
+    volumes:
+      - jm-data:/data   # SQLite database persists here across restarts/rebuilds
+
+volumes:
+  jm-data:
