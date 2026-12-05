@@ -6,10 +6,14 @@ PORT=3000
 # GEMINI_API_KEY=your_key_here         # enables the optional AI extractor
 # GEMINI_MODEL=gemini-2.5-flash
 #
-# --- email alerts (optional) ---
+# --- email (alerts + magic-link login) ---
 # ALERT_INTERVAL_MINUTES=360            # how often to check saved searches (default 360 = 6h)
-# SMTP_HOST=smtp.gmail.com              # if unset, alert digests are printed to the console instead
-# SMTP_PORT=587
-# SMTP_USER=you@gmail.com
-# SMTP_PASS=your_app_password
-# SMTP_FROM=you@gmail.com
+# SMTP_HOST=smtp.resend.com             # if unset, emails are printed to the console instead
+# SMTP_PORT=465
+# SMTP_USER=resend
+# SMTP_PASS=re_your_api_key
+# SMTP_FROM=noreply@devrimdev.no
+#
+# --- auth (magic-link login) ---
+# APP_URL=http://localhost:3000         # base URL used to build the login link (set to https://... in production)
+# NODE_ENV=production                   # set in production so the session cookie is marked Secure (https only)

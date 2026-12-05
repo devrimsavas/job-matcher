@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import type { Profile, SkillDef, SavedJob, SavedSearch, Settings } from './core/types.js';
 import { SKILLS } from './core/skills.js';
 import { defaultProfile } from './core/profile.js';
@@ -205,4 +206,81 @@ export function setSettings(p: Partial<Settings>, userId: string = DEFAULT_USER_
   if (typeof p.notifyEmail === 'string') db.prepare('UPDATE users SET email = ? WHERE id = ?').run(p.notifyEmail.trim(), userId);
   if (typeof p.minScore === 'number') db.prepare('UPDATE users SET min_score = ? WHERE id = ?').run(p.minScore, userId);
   return getSettings(userId);
+}
+
+// --- users, login tokens, sessions (magic-link auth) ---
+export interface User { id: string; email: string; }
+
+export function getUserByEmail(email: string): User | undefined {
+  const r = getDb().prepare('SELECT id, email FROM users WHERE email = ?').get(email.trim().toLowerCase()) as any;
+  return r ? { id: r.id, email: r.email } : undefined;
+}
+
+export function getUserById(id: string): User | undefined {
+  const r = getDb().prepare('SELECT id, email FROM users WHERE id = ?').get(id) as any;
+  return r ? { id: r.id, email: r.email } : undefined;
+}
+
+// Create a new user, seeded with the default skill dictionary and an empty
+// profile so matching works for them from the first login.
+export function createUser(email: string): User {
+  const db = getDb();
+  const e = email.trim().toLowerCase();
+  const existing = getUserByEmail(e);
+  if (existing) return existing;
+  const id = randomBytes(9).toString('hex');
+  const now = new Date().toISOString();
+  db.prepare('INSERT INTO users (id, email, created_at, min_score) VALUES (?, ?, ?, 50)').run(id, e, now);
+  const ins = db.prepare('INSERT OR IGNORE INTO skills (user_id, id, label, aliases, grp) VALUES (?, ?, ?, ?, ?)');
+  db.transaction(() => {
+    for (const s of SKILLS) ins.run(id, s.id, s.label, JSON.stringify(s.aliases.map((a) => a.toLowerCase())), s.group ?? null);
+  })();
+  db.prepare('INSERT INTO profile (user_id, name, skill_ids) VALUES (?, ?, ?)').run(id, '', '[]');
+  return { id, email: e };
+}
+
+// Remove a user and all their data (FK ON DELETE CASCADE). For GDPR delete-account.
+export function deleteUser(userId: string): void {
+  getDb().prepare('DELETE FROM users WHERE id = ?').run(userId);
+}
+
+const LOGIN_TOKEN_TTL_MS = 15 * 60 * 1000;      // magic link valid 15 min
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // session valid 30 days
+
+export function createLoginToken(email: string): string {
+  const token = randomBytes(32).toString('hex');
+  const expires = new Date(Date.now() + LOGIN_TOKEN_TTL_MS).toISOString();
+  getDb().prepare('INSERT INTO login_tokens (token, email, expires_at, used) VALUES (?, ?, ?, 0)')
+    .run(token, email.trim().toLowerCase(), expires);
+  return token;
+}
+
+// Validate a token, mark it used (single-use), and return the email — or null if
+// invalid, already used, or expired.
+export function consumeLoginToken(token: string): string | null {
+  const db = getDb();
+  const r = db.prepare('SELECT email, expires_at, used FROM login_tokens WHERE token = ?').get(token) as any;
+  if (!r || r.used || new Date(r.expires_at).getTime() < Date.now()) return null;
+  db.prepare('UPDATE login_tokens SET used = 1 WHERE token = ?').run(token);
+  return r.email as string;
+}
+
+export function createSession(userId: string): string {
+  const id = randomBytes(32).toString('hex');
+  const expires = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+  getDb().prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)').run(id, userId, expires);
+  return id;
+}
+
+export function getSessionUser(sessionId: string): User | null {
+  const r = getDb().prepare(
+    `SELECT u.id AS id, u.email AS email, s.expires_at AS exp
+     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?`
+  ).get(sessionId) as any;
+  if (!r || new Date(r.exp).getTime() < Date.now()) return null;
+  return { id: r.id, email: r.email };
+}
+
+export function deleteSession(sessionId: string): void {
+  getDb().prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);
 }

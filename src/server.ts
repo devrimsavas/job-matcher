@@ -1,4 +1,6 @@
 import express, { type Request, type Response } from 'express';
+import cookieParser from 'cookie-parser';
+import { sessionMiddleware, registerAuthRoutes } from './auth.js';
 import type { DetectedSkill, ScoredAd, SkillExtractor } from './core/types.js';
 import { RuleBasedExtractor } from './core/extractor.js';
 import { GeminiExtractor } from './core/geminiExtractor.js';
@@ -18,6 +20,9 @@ import { runAlerts, runAlertsTest } from './alerts.js';
 export function createServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+  app.use(sessionMiddleware); // reads session cookie -> req.userId (does not enforce yet)
+  registerAuthRoutes(app);
   app.use(express.static('public'));
 
   const geminiKey = process.env.GEMINI_API_KEY;
