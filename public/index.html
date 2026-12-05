@@ -191,6 +191,25 @@
     .method ul li { margin:4px 0; }
     .method .m-badge { position:absolute; top:14px; right:14px; background:var(--accent); color:#fff; font-size:.72rem; font-weight:700; padding:3px 9px; border-radius:999px; }
     @media (max-width:640px){ .methods{ grid-template-columns:1fr; } }
+    /* landing: feature highlights */
+    .features { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin:20px 0 6px; }
+    .feat { border:1px solid var(--border); border-radius:12px; padding:16px; background:var(--card); }
+    .feat.hl { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 9%,var(--card)); }
+    .feat .f-ic { font-size:1.4rem; }
+    .feat h4 { margin:8px 0 4px; font-size:.98rem; }
+    .feat p { margin:0; color:var(--muted); font-size:.85rem; }
+    @media (max-width:860px){ .features{ grid-template-columns:repeat(2,1fr); } }
+    @media (max-width:440px){ .features{ grid-template-columns:1fr; } }
+    /* landing: live try box */
+    .trybox { border:1px solid var(--accent); border-radius:14px; padding:20px; margin:22px 0 6px; background:color-mix(in srgb,var(--accent) 6%,var(--card)); }
+    .trybox textarea { width:100%; box-sizing:border-box; min-height:120px; resize:vertical; padding:11px 13px; font-family:inherit; font-size:.95rem; }
+    .trybox .try-controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+    .trybox select { padding:9px 11px; }
+    .try-result { margin-top:14px; }
+    .try-chips { display:flex; flex-wrap:wrap; gap:7px; }
+    .try-chip { font-size:.82rem; padding:3px 10px; border-radius:999px; border:1px solid var(--border); }
+    .try-chip.ai-found { border-color:var(--accent); color:var(--accent); font-weight:600; }
+    .try-note { color:var(--muted); font-size:.82rem; margin-top:8px; }
   </style>
 </head>
 <body class="checking">
@@ -224,6 +243,14 @@
     <!-- Landing (public) -->
     <section class="card" data-view="landing">
       <p class="landing-lead">Job Matcher henter ferske norske stillingsannonser fra NAV og sammenligner dem mot ferdighetene dine — så du ser med én gang hvilke jobber som passer, og nøyaktig hva du mangler for resten.</p>
+
+      <div class="features">
+        <div class="feat hl"><div class="f-ic">🤖</div><h4>AI-matching</h4><p>KI-assistent (Gemini) leser hele annonsen og treffer det jobben faktisk krever — opptil 100&nbsp;% presist.</p></div>
+        <div class="feat"><div class="f-ic">📄</div><h4>PDF-eksport</h4><p>Skriv ut eller last ned de rangerte treffene som PDF — klar å dele.</p></div>
+        <div class="feat"><div class="f-ic">🔔</div><h4>E-postvarsel</h4><p>Lagre et søk og få e-post automatisk når nye matchende stillinger dukker opp.</p></div>
+        <div class="feat"><div class="f-ic">⭐</div><h4>Din egen liste</h4><p>Lagre de mest aktuelle jobbene i din egen kortliste.</p></div>
+      </div>
+
       <div class="steps">
         <div class="step"><span class="step-n">1</span><h4>Hent annonser</h4><p>Ferske stillinger fra NAV, filtrert på nøkkelord, sted og kategori.</p></div>
         <div class="step"><span class="step-n">2</span><h4>Match mot deg</h4><p>Hver annonse poengsettes mot ferdighetene i profilen din.</p></div>
@@ -256,6 +283,21 @@
             <li>Ser bare ferdigheter som allerede finnes i ordboken</li>
           </ul>
         </div>
+      </div>
+
+      <div class="trybox">
+        <h3 style="margin:0 0 4px">Prøv det nå — uten innlogging</h3>
+        <p class="muted" style="margin:0 0 12px">Lim inn en stillingsannonse, så henter vi ut ferdighetene den krever. Velg KI-assistenten for å se AI lese annonsen.</p>
+        <textarea id="tryText" placeholder="Lim inn teksten fra en stillingsannonse her …"></textarea>
+        <div class="try-controls">
+          <select id="tryProvider">
+            <option value="gemini">KI-assistent (Gemini)</option>
+            <option value="rule">Regelbasert</option>
+          </select>
+          <button class="cta-btn" onclick="tryExtract()">Analyser annonsen</button>
+          <span id="tryStatus" class="muted"></span>
+        </div>
+        <div id="tryResult" class="try-result"></div>
       </div>
 
       <h3 style="margin:22px 0 8px">Slik ser resultatet ut</h3>
@@ -463,6 +505,37 @@
 
     const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
+    // Public "try it" demo on the landing — extract skills from a pasted ad.
+    async function tryExtract() {
+      const text = document.getElementById('tryText').value.trim();
+      const provider = document.getElementById('tryProvider').value;
+      const status = document.getElementById('tryStatus');
+      const out = document.getElementById('tryResult');
+      if (!text) { status.textContent = 'Lim inn en annonse først.'; return; }
+      status.textContent = provider === 'gemini' ? 'AI leser annonsen …' : 'Analyserer …';
+      out.innerHTML = '';
+      try {
+        const res = await fetch('/try/extract', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, provider })
+        });
+        const data = await res.json();
+        if (!res.ok) { status.textContent = data.error || 'Noe gikk galt.'; return; }
+        status.textContent = '';
+        if (!data.detected.length) { out.innerHTML = '<p class="muted">Fant ingen kjente ferdigheter i denne annonsen.</p>'; return; }
+        const aiFound = data.detected.filter(d => !d.known);
+        const chips = data.detected
+          .map(d => `<span class="try-chip${d.known ? '' : ' ai-found'}">${esc(d.label)}${d.known ? '' : ' ✨'}</span>`)
+          .join('');
+        out.innerHTML =
+          `<div class="try-chips">${chips}</div>` +
+          (provider === 'gemini' && aiFound.length
+            ? `<p class="try-note">✨ ${aiFound.length} ferdighet(er) AI fant utenfor standardordboken — det en enkel regelbasert skanning ville oversett.</p>`
+            : `<p class="try-note">Logg inn for å matche disse mot <b>dine egne</b> ferdigheter og se poengsum.</p>`);
+      } catch {
+        status.textContent = 'Nettverksfeil. Prøv igjen.';
+      }
+    }
     // Brand/logo click → home (the tool for signed-in users, the landing for guests).
     function goHome() {
       showView(document.body.classList.contains('authed') ? 'sok' : 'landing');

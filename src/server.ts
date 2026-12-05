@@ -16,9 +16,11 @@ import {
   getSettings, setSettings,
 } from './store.js';
 import { runAlerts, runAlertsTest } from './alerts.js';
+import { SKILLS } from './core/skills.js';
 
 export function createServer() {
   const app = express();
+  app.set('trust proxy', 1); // behind Cloudflare/nginx: use X-Forwarded-For for req.ip
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(sessionMiddleware); // reads session cookie -> req.userId (does not enforce yet)
@@ -61,8 +63,49 @@ export function createServer() {
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
 
+  // --- public "try it" demo (no login) ---
+  // Lets a guest paste one ad and see which skills it requires — showcases the
+  // matcher (especially the AI finding skills outside our dictionary). Rate-limited
+  // per IP so the public Gemini path can't burn the API quota.
+  const tryHits = new Map<string, { n: number; reset: number }>();
+  const geminiHits = new Map<string, { n: number; reset: number }>();
+  function rateOk(map: Map<string, { n: number; reset: number }>, ip: string, limit: number, windowMs: number): boolean {
+    const now = Date.now();
+    const e = map.get(ip);
+    if (!e || e.reset < now) { map.set(ip, { n: 1, reset: now + windowMs }); return true; }
+    if (e.n >= limit) return false;
+    e.n++; return true;
+  }
+  const TRY_TEXT_MAX = 8000;
+  const geminiDemoOn = () => (process.env.TRY_GEMINI ?? 'on').toLowerCase() !== 'off';
+
+  app.post('/try/extract', async (req: Request, res: Response) => {
+    try {
+      const text = String(req.body?.text ?? '');
+      const provider = req.body?.provider === 'gemini' ? 'gemini' : 'rule';
+      if (!text.trim()) return res.status(400).json({ error: 'text is required' });
+      if (text.length > TRY_TEXT_MAX) return res.status(400).json({ error: `Teksten er for lang for demoen (maks ${TRY_TEXT_MAX} tegn).` });
+      const ip = req.ip || 'unknown';
+      if (!rateOk(tryHits, ip, 30, 60 * 60 * 1000)) return res.status(429).json({ error: 'For mange forsøk. Prøv igjen senere, eller logg inn.' });
+
+      let extractor: SkillExtractor;
+      if (provider === 'gemini') {
+        if (!geminiKey || !geminiDemoOn()) return res.status(403).json({ error: 'AI-demoen er ikke tilgjengelig for gjester akkurat nå — logg inn for å bruke KI-assistenten.' });
+        if (!rateOk(geminiHits, ip, 3, 24 * 60 * 60 * 1000)) return res.status(429).json({ error: 'AI-demoen er begrenset til 3 forsøk per dag for gjester. Logg inn for ubegrenset bruk.' });
+        extractor = new GeminiExtractor(geminiKey, undefined, SKILLS);
+      } else {
+        extractor = new RuleBasedExtractor(SKILLS);
+      }
+      const detected = await extractCached(extractor, text);
+      const known = new Set(SKILLS.map((s) => s.id));
+      return res.json({ provider, detected: detected.map((d) => ({ id: d.id, label: d.label, known: known.has(d.id) })) });
+    } catch (e) {
+      return res.status(400).json({ error: (e as Error).message });
+    }
+  });
+
   // Everything below requires a logged-in user (magic-link session). Auth routes,
-  // /health and static files above stay open.
+  // /health, /try and static files above stay open.
   function requireAuth(req: Request, res: Response, next: () => void): void {
     if (!currentUserId(req)) { res.status(401).json({ error: 'auth required' }); return; }
     next();
