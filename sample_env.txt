@@ -20,3 +20,7 @@ PORT=3000
 # --- auth (magic-link login) ---
 # APP_URL=http://localhost:3000         # base URL used to build the login link (set to https://... in production)
 # NODE_ENV=production                   # set in production so the session cookie is marked Secure (https only)
+
+# --- admin ---
+# ADMIN_EMAIL=you@example.com         # the single admin account
+# ADMIN_PASSWORD=choose_a_strong_secret  # lets admin log in without the email link

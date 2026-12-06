@@ -9,6 +9,7 @@ import type { Express, Request, Response, NextFunction } from 'express';
 import {
   getUserByEmail, createUser, createLoginToken, consumeLoginToken,
   createSession, deleteSession, getSessionUser, deleteUser,
+  touchLastLogin, getAdminUsers,
 } from './store.js';
 import { sendMail } from './mailer.js';
 
@@ -22,6 +23,12 @@ function appUrl(): string {
 /** The logged-in user's id for this request, or undefined if not signed in. */
 export function currentUserId(req: Request): string | undefined {
   return (req as any).userId;
+}
+
+function isAdmin(req: Request): boolean {
+  const email = ((req as any).userEmail as string | undefined)?.toLowerCase();
+  const admin = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase();
+  return !!email && !!admin && email === admin;
 }
 
 /** Reads the session cookie and attaches req.userId/req.userEmail when valid. */
@@ -57,6 +64,7 @@ export function registerAuthRoutes(app: Express): void {
     if (!email) return res.status(400).send('Lenken er ugyldig eller utløpt. Be om en ny innlogging.');
     const user = getUserByEmail(email) ?? createUser(email);
     const sid = createSession(user.id);
+    touchLastLogin(user.id);
     res.cookie(SESSION_COOKIE, sid, {
       httpOnly: true,
       sameSite: 'lax',
@@ -66,10 +74,35 @@ export function registerAuthRoutes(app: Express): void {
     return res.redirect('/');
   });
 
+  // Admin login with a password (ADMIN_PASSWORD) — lets the operator sign in
+  // without the magic-link email. Only the single ADMIN_EMAIL account uses this.
+  app.post('/auth/admin-login', (req: Request, res: Response) => {
+    const password = String(req.body?.password ?? '');
+    const expected = process.env.ADMIN_PASSWORD;
+    const adminEmail = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase();
+    if (!expected || !adminEmail) return res.status(400).json({ error: 'Admin er ikke konfigurert' });
+    if (password !== expected) return res.status(401).json({ error: 'Feil passord' });
+    const user = getUserByEmail(adminEmail) ?? createUser(adminEmail);
+    const sid = createSession(user.id);
+    touchLastLogin(user.id);
+    res.cookie(SESSION_COOKIE, sid, {
+      httpOnly: true, sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+    });
+    return res.json({ ok: true });
+  });
+
   app.get('/auth/me', (req: Request, res: Response) => {
     const uid = (req as any).userId;
     if (!uid) return res.json({ user: null });
-    return res.json({ user: { id: uid, email: (req as any).userEmail } });
+    return res.json({ user: { id: uid, email: (req as any).userEmail, admin: isAdmin(req) } });
+  });
+
+  // Admin-only: list users with activity counts (no personal content).
+  app.get('/admin/users', (req: Request, res: Response) => {
+    if (!isAdmin(req)) return res.status(403).json({ error: 'forbidden' });
+    return res.json(getAdminUsers());
   });
 
   app.post('/auth/logout', (req: Request, res: Response) => {

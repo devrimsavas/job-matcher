@@ -288,3 +288,18 @@ export function getSessionUser(sessionId: string): User | null {
 export function deleteSession(sessionId: string): void {
   getDb().prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);
 }
+
+export function touchLastLogin(userId: string): void {
+  getDb().prepare('UPDATE users SET last_login = ? WHERE id = ?').run(new Date().toISOString(), userId);
+}
+
+// Admin overview: one row per user with activity counts (no personal content).
+export interface AdminUserRow { id: string; email: string; createdAt: string; lastLogin: string | null; searches: number; saved: number; }
+export function getAdminUsers(): AdminUserRow[] {
+  return getDb().prepare(
+    `SELECT u.id AS id, u.email AS email, u.created_at AS createdAt, u.last_login AS lastLogin,
+       (SELECT COUNT(*) FROM searches s WHERE s.user_id = u.id) AS searches,
+       (SELECT COUNT(*) FROM saved sv WHERE sv.user_id = u.id) AS saved
+     FROM users u ORDER BY u.created_at DESC`
+  ).all() as AdminUserRow[];
+}

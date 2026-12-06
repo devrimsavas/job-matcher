@@ -226,6 +226,7 @@
     body.checking .nav-protected, body.checking .nav-anon, body.checking .nav-authed { display:none; }
     body.anon .nav-protected, body.anon .nav-authed { display:none; }
     body:not(.anon):not(.checking) .nav-anon { display:none; }
+    body:not(.admin) .nav-admin { display:none; }
     body.checking .hero, body.checking .wrap, body.checking footer { display:none; }
     /* landing (public) */
     .landing-lead { font-size:1.05rem; color:var(--text); }
@@ -294,6 +295,7 @@
         <a href="#" class="nav-protected" data-nav="enkelt" onclick="showView('enkelt');return false">Enkelt annonse</a>
         <a href="#" data-nav="how" onclick="showView('how');return false">Slik fungerer det</a>
         <a href="#" data-nav="om" onclick="showView('om');return false">Om</a>
+        <a href="#" class="nav-protected nav-admin" data-nav="admin" onclick="showView('admin');return false">Admin</a>
         <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Bytt lyst/mørkt" aria-label="Bytt lyst/mørkt"></button>
         <a href="#" class="login-nav-btn nav-anon" onclick="showView('login');return false">Logg inn</a>
         <span class="nav-user nav-authed" id="navUser"></span>
@@ -405,6 +407,11 @@
         <input id="loginEmail" type="email" placeholder="deg@eksempel.no" autocomplete="email" onkeydown="if(event.key==='Enter')requestLogin()" />
         <button onclick="requestLogin()">Send meg innloggingslenke</button>
         <p id="loginMsg" class="muted"></p>
+        <p style="margin:12px 0 0"><a href="#" class="proj-link" onclick="document.getElementById('adminBox').style.display='block';return false">Logg inn som admin</a></p>
+        <div id="adminBox" style="display:none;margin-top:8px">
+          <input id="adminPw" type="password" placeholder="Admin-passord" onkeydown="if(event.key==='Enter')adminLogin()" />
+          <button onclick="adminLogin()">Logg inn som admin</button>
+        </div>
       </div>
     </section>
 
@@ -562,6 +569,13 @@
       <span id="deleteMsg" class="err"></span>
     </section>
 
+    <!-- Admin (only visible to ADMIN_EMAIL) -->
+    <section class="card" data-view="admin">
+      <h2>Admin</h2>
+      <p class="muted">Oversikt over brukere og aktivitet (ingen personlig innhold vises).</p>
+      <div id="adminList"></div>
+    </section>
+
     <!-- 4. About -->
     <section class="card" id="about" data-view="om">
       <h2>Om</h2>
@@ -636,7 +650,9 @@
     function showView(name) {
       // Tool views require login; send guests to the login screen instead.
       if (PROTECTED_VIEWS.includes(name) && !document.body.classList.contains('authed')) name = 'login';
+      if (name === 'admin' && !document.body.classList.contains('admin')) name = 'sok';
       closeNav(); // collapse the mobile menu on navigation
+      if (name === 'admin') loadAdmin();
       document.querySelectorAll('[data-view]').forEach(el => {
         el.style.display = (el.getAttribute('data-view') === name) ? '' : 'none';
       });
@@ -1122,6 +1138,26 @@
       if (res.ok) { location.reload(); return; }
       document.getElementById('deleteMsg').textContent = 'Kunne ikke slette kontoen.';
     }
+    async function adminLogin() {
+      const pw = document.getElementById('adminPw').value;
+      const res = await fetch('/auth/admin-login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw })
+      });
+      if (res.ok) { location.reload(); return; }
+      const d = await res.json().catch(() => ({}));
+      document.getElementById('loginMsg').textContent = d.error || 'Feil ved admin-innlogging.';
+    }
+    async function loadAdmin() {
+      const el = document.getElementById('adminList');
+      el.innerHTML = '<p class="muted">Laster …</p>';
+      const res = await fetch('/admin/users');
+      if (!res.ok) { el.innerHTML = '<p class="muted">Ingen tilgang.</p>'; return; }
+      const u = await res.json();
+      el.innerHTML = `<p class="muted">${u.length} bruker(e)</p><div class="tablewrap"><table>`
+        + `<thead><tr><th>E-post</th><th>Registrert</th><th>Siste innlogging</th><th>Søk</th><th>Lagret</th></tr></thead><tbody>`
+        + u.map(x => `<tr><td>${esc(x.email)}</td><td>${x.createdAt ? esc(fmtDate(x.createdAt)) : '—'}</td><td>${x.lastLogin ? esc(fmtDate(x.lastLogin)) : '—'}</td><td>${x.searches}</td><td>${x.saved}</td></tr>`).join('')
+        + `</tbody></table></div>`;
+    }
     async function initAuth() {
       let me = { user: null };
       try { me = await (await fetch('/auth/me')).json(); } catch { /* treat as logged out */ }
@@ -1134,6 +1170,7 @@
       document.getElementById('navUser').textContent = me.user.email;
       document.body.classList.remove('checking', 'anon');
       document.body.classList.add('authed');
+      document.body.classList.toggle('admin', !!me.user.admin);
       await load();
       await loadSaved();
       loadSearches();

@@ -86,4 +86,8 @@ function migrate(d: DB): void {
       expires_at TEXT NOT NULL
     );
   `);
+
+  // add last_login to users if an older DB predates it
+  const ucols = d.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>;
+  if (!ucols.some((c) => c.name === 'last_login')) d.exec('ALTER TABLE users ADD COLUMN last_login TEXT');
 }
