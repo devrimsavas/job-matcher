@@ -1,28 +1,35 @@
-// Shared mailer. Used by both the alert digests and magic-link login. Reads SMTP
-// settings from the environment (Resend in production); when SMTP isn't
-// configured it logs the message to the console instead, so local dev works
-// without a mail server.
-import nodemailer from 'nodemailer';
-import type { Transporter } from 'nodemailer';
+// Shared mailer for alert digests and magic-link login.
+//
+// Sends through Resend's HTTP API (https://api.resend.com, port 443) instead of
+// SMTP. Many VPS hosts (e.g. netcup) block outbound SMTP ports (25/465/587), which
+// makes nodemailer hang; HTTPS is always open, so the HTTP API works everywhere.
+//
+// Uses RESEND_API_KEY, or falls back to SMTP_PASS (the existing re_... key) so no
+// new env var is required. From address comes from RESEND_FROM or SMTP_FROM.
 
-function transport(): Transporter | null {
-  if (!process.env.SMTP_HOST) return null;
-  const port = Number(process.env.SMTP_PORT) || 587;
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure: port === 465,
-    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
-  });
+function apiKey(): string | undefined {
+  return process.env.RESEND_API_KEY || process.env.SMTP_PASS;
 }
 
-/** Send an email. Returns true if actually sent, false if only logged (no SMTP). */
+function fromAddress(): string {
+  return process.env.RESEND_FROM || process.env.SMTP_FROM || 'onboarding@resend.dev';
+}
+
+/** Send an email via Resend. Returns true if sent, false if only logged (no key). Throws on API error. */
 export async function sendMail(msg: { to: string; subject: string; text: string }): Promise<boolean> {
-  const t = transport();
-  if (!t) {
-    console.log(`[mail] SMTP not configured — would email ${msg.to}\n${msg.subject}\n\n${msg.text}\n`);
+  const key = apiKey();
+  if (!key) {
+    console.log(`[mail] no RESEND_API_KEY/SMTP_PASS set — would email ${msg.to}\n${msg.subject}\n\n${msg.text}\n`);
     return false;
   }
-  await t.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to: msg.to, subject: msg.subject, text: msg.text });
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: fromAddress(), to: [msg.to], subject: msg.subject, text: msg.text }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`Resend API ${res.status}: ${body.slice(0, 300)}`);
+  }
   return true;
 }
