@@ -209,6 +209,16 @@
     .sr-date { color:var(--muted); font-size:.8rem; white-space:nowrap; }
     .varsel-note { display:block; width:100%; margin:12px 0 0; color:var(--muted); font-size:.85rem; }
     .varsel-note b { color:var(--text); }
+    /* colored action buttons */
+    .btn-varsel { background:#d97706; color:#fff; border:none; padding:11px 18px; border-radius:8px; font-size:1rem; font-weight:700; cursor:pointer; }
+    .btn-varsel:hover { filter:brightness(1.08); }
+    .btn-saveall { background:#16a34a; color:#fff; border:none; padding:9px 16px; border-radius:8px; font-weight:700; cursor:pointer; }
+    .btn-saveall:hover { filter:brightness(1.08); }
+    /* no-skills warning banner */
+    .skill-warn { width:100%; box-sizing:border-box; margin:12px 0 0; padding:12px 14px; border-radius:10px;
+      background:color-mix(in srgb,#d97706 16%,transparent); border:1px solid color-mix(in srgb,#d97706 50%,transparent);
+      color:var(--text); font-size:.92rem; }
+    .skill-warn b { color:#d97706; }
     .list-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:8px 0 12px; }
     .hint-strong { color:var(--text); font-size:.92rem; font-weight:500; }
     .hint-strong b { color:var(--accent); }
@@ -412,7 +422,7 @@
       </div>
       <button onclick="fetchRank()">Hent og ranger</button>
       <button class="ghost" onclick="exportPdf()">Eksporter PDF</button>
-      <button class="ghost" onclick="saveSearch()" title="Få e-post når nye stillinger matcher dette søket. For å lagre en JOBB: bruk ☆ Lagre jobb i listen under.">🔔 Lag varsel</button>
+      <button class="btn-varsel" onclick="saveSearch()" title="Få e-post når nye stillinger matcher dette søket. For å lagre en JOBB: bruk ☆ Lagre jobb i listen under.">🔔 Lag varsel</button>
       <span id="saveSearchMsg" class="muted"></span>
       <label class="sort-label">Sorter:
         <select id="sort" onchange="renderRanked()">
@@ -422,6 +432,7 @@
         </select>
       </label>
       <p class="varsel-note">🔔 <b>Lag varsel</b> lagrer dette søket og sender deg e-post når det kommer <b>nye</b> stillinger som matcher det. (Jobbene i listen lagrer du med ☆.)</p>
+      <div id="skillWarn" class="skill-warn" style="display:none">⚠️ Du har ikke lagt inn ferdighetene dine ennå, så alle stillinger får <b>0&nbsp;%</b> i poeng. Gå til <b>Profil</b> og legg inn ferdighetene dine (eller last opp CV-en) først — ellers vises stillingene bare som en vanlig liste uten match.</div>
       <span id="fetchErr" class="err"></span>
       <div id="ranked"></div>
     </section>
@@ -717,6 +728,13 @@
       document.getElementById('profileChips').innerHTML = skills
         .map(s => `<span class="chip toggle ${have.has(s.id) ? 'on' : ''}" onclick="toggle('${s.id}')">${esc(s.label)}</span>`)
         .join('');
+      updateSkillWarn();
+    }
+
+    // Warn (on the Søk tab) when the profile has no skills, so 0% scores make sense.
+    function updateSkillWarn() {
+      const el = document.getElementById('skillWarn');
+      if (el) el.style.display = (profile.skillIds && profile.skillIds.length) ? 'none' : 'block';
     }
 
     async function toggle(id) {
@@ -784,9 +802,42 @@
         if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'feil'; return; }
         lastRanked = data;
         renderRanked();
+        saveLastSearch();
       } finally {
         if (timer) clearInterval(timer);
       }
+    }
+
+    // Keep the last result list + filters so they survive tab switches and reloads
+    // (so the user doesn't have to re-run the search every time).
+    function saveLastSearch() {
+      try {
+        localStorage.setItem('jm_lastSearch', JSON.stringify({
+          filters: {
+            limit: limit.value,
+            query: query.value, loc: document.getElementById('loc').value,
+            cat: document.getElementById('cat').value, days: document.getElementById('days').value,
+            provider: document.getElementById('fprovider').value
+          },
+          ranked: lastRanked
+        }));
+      } catch { /* storage full or unavailable — ignore */ }
+    }
+    function restoreLastSearch() {
+      try {
+        const raw = localStorage.getItem('jm_lastSearch');
+        if (!raw) return;
+        const s = JSON.parse(raw);
+        if (s.filters) {
+          if (s.filters.query !== undefined) query.value = s.filters.query;
+          if (s.filters.loc !== undefined) document.getElementById('loc').value = s.filters.loc;
+          if (s.filters.cat !== undefined) document.getElementById('cat').value = s.filters.cat;
+          if (s.filters.days !== undefined) document.getElementById('days').value = s.filters.days;
+          if (s.filters.provider) document.getElementById('fprovider').value = s.filters.provider;
+          if (s.filters.limit !== undefined && window.limit) limit.value = s.filters.limit;
+        }
+        if (Array.isArray(s.ranked) && s.ranked.length) { lastRanked = s.ranked; renderRanked(); }
+      } catch { /* ignore */ }
     }
 
     // Format an ISO date to Norwegian short date; pass through non-dates ("Snarest").
@@ -820,7 +871,7 @@
       if (!data.length) { out.innerHTML = head + '<p class="muted">Ingen stillinger funnet.</p>'; return; }
       const toSave = data.filter(a => a.id && !savedIds.has(a.id)).length;
       const hint = `<div class="list-actions">
-        <button class="ghost" onclick="saveAll()">☆ Lagre alle${toSave ? ' (' + toSave + ')' : ''}</button>
+        <button class="btn-saveall" onclick="saveAll()">☆ Lagre alle${toSave ? ' (' + toSave + ')' : ''}</button>
         <span class="hint-strong">💡 Eller trykk <b>☆ Lagre jobb</b> på en enkelt rad for å lagre én. Lagres under <b>Lagret</b>.</span>
         <span id="listMsg" class="muted"></span>
       </div>`;
@@ -1084,9 +1135,10 @@
       document.body.classList.remove('checking', 'anon');
       document.body.classList.add('authed');
       await load();
-      loadSaved();
+      await loadSaved();
       loadSearches();
       loadSettings();
+      restoreLastSearch();
       showView('sok');
     }
     initAuth();
