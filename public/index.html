@@ -34,8 +34,9 @@
     .nav-in { max-width:1120px; margin:0 auto; padding:12px 24px; display:flex; align-items:center; gap:18px; }
     .brand { font-weight:800; font-size:1.05rem; letter-spacing:.2px; display:flex; align-items:center; gap:8px; color:inherit; text-decoration:none; cursor:pointer; outline:none; }
     .brand .dot { width:10px; height:10px; border-radius:3px; background:linear-gradient(135deg,var(--accent),var(--accent-2)); }
-    .nav-links { display:flex; gap:4px; margin-left:auto; align-items:center; }
-    .nav-links a { color:var(--muted); text-decoration:none; font-size:.9rem; padding:7px 12px; border-radius:8px; }
+    .nav-links { display:flex; gap:6px; margin-left:auto; align-items:center; }
+    .nav-links a { color:var(--muted); text-decoration:none; font-size:.9rem; padding:7px 12px; border-radius:8px; white-space:nowrap; }
+    .nav-ico { margin-right:5px; opacity:.85; font-size:.95em; }
     .nav-links a:hover { color:var(--text); background:color-mix(in srgb, var(--accent) 12%, transparent); }
     .nav-links a.active-nav { color:var(--text); background:color-mix(in srgb, var(--accent) 16%, transparent); }
     .theme-btn { background:transparent; border:1px solid var(--border); color:var(--text);
@@ -291,14 +292,14 @@
       </a>
       <button class="nav-toggle" onclick="toggleNav()" aria-label="Meny" title="Meny"><span></span><span></span><span></span></button>
       <div class="nav-links">
-        <a href="#" class="nav-protected" data-nav="sok" onclick="showView('sok');return false">Søk</a>
-        <a href="#" class="nav-protected" data-nav="lagret" onclick="showView('lagret');return false">Lagret</a>
-        <a href="#" class="nav-protected" data-nav="profil" onclick="showView('profil');return false">Profil</a>
-        <a href="#" class="nav-protected" data-nav="enkelt" onclick="showView('enkelt');return false">Enkelt annonse</a>
-        <a href="#" data-nav="how" onclick="showView('how');return false">Slik fungerer det</a>
-        <a href="#" data-nav="om" onclick="showView('om');return false">Om</a>
-        <a href="#" class="nav-protected" data-nav="feedback" onclick="showView('feedback');return false">Tilbakemelding</a>
-        <a href="#" class="nav-protected nav-admin" data-nav="admin" onclick="showView('admin');return false">Admin</a>
+        <a href="#" class="nav-protected" data-nav="sok" onclick="showView('sok');return false"><span class="nav-ico">🔍</span>Søk</a>
+        <a href="#" class="nav-protected" data-nav="lagret" onclick="showView('lagret');return false"><span class="nav-ico">⭐</span>Lagret</a>
+        <a href="#" class="nav-protected" data-nav="profil" onclick="showView('profil');return false"><span class="nav-ico">👤</span>Profil</a>
+        <a href="#" class="nav-protected" data-nav="enkelt" onclick="showView('enkelt');return false"><span class="nav-ico">📄</span>Enkelt annonse</a>
+        <a href="#" data-nav="how" onclick="showView('how');return false"><span class="nav-ico">💡</span>Slik fungerer det</a>
+        <a href="#" data-nav="om" onclick="showView('om');return false"><span class="nav-ico">ℹ️</span>Om</a>
+        <a href="#" class="nav-protected" data-nav="feedback" onclick="showView('feedback');return false"><span class="nav-ico">💬</span>Tilbakemelding</a>
+        <a href="#" class="nav-protected nav-admin" data-nav="admin" onclick="showView('admin');return false"><span class="nav-ico">⚙️</span>Admin</a>
         <a href="#" class="login-nav-btn nav-anon" onclick="showView('login');return false">Logg inn</a>
         <span class="nav-user nav-authed" id="navUser"></span>
         <button class="logout-btn nav-authed" onclick="logout()" title="Logg ut">Logg ut</button>
