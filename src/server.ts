@@ -3,6 +3,8 @@ import cookieParser from 'cookie-parser';
 import { sessionMiddleware, registerAuthRoutes, currentUserId } from './auth.js';
 import type { DetectedSkill, ScoredAd, SkillExtractor } from './core/types.js';
 import { extractExperience } from './core/experience.js';
+import { extractCvText } from './core/cvFile.js';
+import multer from 'multer';
 import { RuleBasedExtractor } from './core/extractor.js';
 import { GeminiExtractor } from './core/geminiExtractor.js';
 import { match } from './core/matcher.js';
@@ -61,6 +63,14 @@ export function createServer() {
     const skills = await extractor.extract(text);
     await cacheSet(key, skills);
     return skills;
+  }
+
+  // Run a CV text through the extractor and mark which detected skills are
+  // already in the user's dictionary (shared by /cv-skills and /cv-file).
+  async function cvSkillsResult(text: string, provider: string | undefined, userId: string) {
+    const detected = await extractCached(pick(provider, userId), text);
+    const known = new Set(getSkills(userId).map((s) => s.id));
+    return { detected: detected.map((d) => ({ id: d.id, label: d.label, known: known.has(d.id) })) };
   }
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
@@ -242,12 +252,38 @@ export function createServer() {
     const { text, provider } = req.body ?? {};
     if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'text is required' });
     try {
-      const detected = await extractCached(pick(provider, uid(req)), text);
-      const known = new Set(getSkills(uid(req)).map((s) => s.id));
-      return res.json({ detected: detected.map((d) => ({ id: d.id, label: d.label, known: known.has(d.id) })) });
+      return res.json(await cvSkillsResult(text, provider, uid(req)));
     } catch (e) {
       return res.status(400).json({ error: (e as Error).message });
     }
+  });
+
+  // Same as /cv-skills, but the text comes from an uploaded PDF/DOCX. The file
+  // is read in memory and never written to disk or kept after extraction.
+  const uploadCv = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 3 * 1024 * 1024, files: 1 }, // 3 MB, one file
+  }).single('cv');
+  app.post('/cv-file', (req: Request, res: Response) => {
+    uploadCv(req, res, async (err: unknown) => {
+      if (err) {
+        const code = (err as { code?: string }).code;
+        const msg = code === 'LIMIT_FILE_SIZE'
+          ? 'Filen er for stor (maks 3 MB).'
+          : ((err as Error).message || 'Kunne ikke lese filopplastingen.');
+        return res.status(400).json({ error: msg });
+      }
+      const file = req.file;
+      if (!file) return res.status(400).json({ error: 'Ingen fil mottatt.' });
+      try {
+        const text = await extractCvText(file.buffer, file.originalname, file.mimetype);
+        if (!text.trim()) return res.status(400).json({ error: 'Fant ingen tekst i filen (kan den være en skannet PDF?).' });
+        const provider = req.query.provider ? String(req.query.provider) : undefined;
+        return res.json(await cvSkillsResult(text, provider, uid(req)));
+      } catch (e) {
+        return res.status(400).json({ error: (e as Error).message });
+      }
+    });
   });
 
   // Diagnostic: see the raw NAV feed item + full ad (to verify field names).

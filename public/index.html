@@ -214,6 +214,8 @@
     .btn-varsel:hover { filter:brightness(1.08); }
     .btn-saveall { background:#16a34a; color:#fff; border:none; padding:9px 16px; border-radius:8px; font-weight:700; cursor:pointer; }
     .btn-saveall:hover { filter:brightness(1.08); }
+    .cv-upload { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+    .cv-upload input[type=file] { flex:1; min-width:180px; }
     /* no-skills warning banner */
     .skill-warn { width:100%; box-sizing:border-box; margin:12px 0 0; padding:12px 14px; border-radius:10px;
       background:color-mix(in srgb,#d97706 16%,transparent); border:1px solid color-mix(in srgb,#d97706 50%,transparent);
@@ -532,11 +534,16 @@
     <!-- Skills from CV -->
     <section class="card" data-view="profil">
       <h2>Ferdigheter fra CV</h2>
-      <p class="muted">Lim inn CV-teksten din, så henter vi ut ferdighetene og legger de kjente rett i profilen. Gemini finner flest, men regelbasert holder for å fylle profilen.</p>
-      <textarea id="cvText" placeholder="Lim inn CV-en din her …"></textarea>
+      <p class="muted">Last opp CV-en din (PDF eller DOCX), så henter vi ut ferdighetene og legger de kjente rett i profilen. Filen lagres ikke – vi leser teksten og forkaster den. Gemini finner flest, men regelbasert holder for å fylle profilen.</p>
       <label>Analysemetode</label>
       <select id="cvProvider"><option value="rule-based">Regelbasert</option><option value="gemini">Gemini (KI)</option></select>
-      <button onclick="analyzeCv()">Analyser CV</button>
+      <div class="cv-upload">
+        <input type="file" id="cvFile" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+        <button onclick="uploadCvFile()">📄 Last opp CV</button>
+      </div>
+      <p class="muted" style="margin:10px 0 4px">… eller lim inn teksten manuelt:</p>
+      <textarea id="cvText" placeholder="Lim inn CV-en din her …"></textarea>
+      <button onclick="analyzeCv()">Analyser tekst</button>
       <span id="cvErr" class="err"></span>
       <div id="cvResult"></div>
     </section>
@@ -1079,6 +1086,21 @@
       if (m) { m.textContent = ` ✓ ${jobs.length} lagret under Lagret`; setTimeout(() => { m.textContent = ''; }, 5000); }
     }
 
+    function renderCvResult(data) {
+      const out = document.getElementById('cvResult');
+      const det = data.detected || [];
+      if (!det.length) { out.innerHTML = '<p class="muted">Fant ingen ferdigheter i teksten.</p>'; return; }
+      const known = det.filter(d => d.known);
+      const unknown = det.filter(d => !d.known);
+      cvKnownIds = known.map(d => d.id);
+      out.innerHTML =
+        `<div style="margin-top:10px">` +
+        det.map(d => `<span class="chip ${d.known ? 'on' : ''}">${esc(d.label)}${d.known ? '' : ' (ny)'}</span>`).join('') +
+        `</div>` +
+        (known.length ? `<button onclick="addCvToProfile()">Legg ${known.length} kjente ferdigheter i profilen</button>` : '') +
+        (unknown.length ? `<p class="muted">${unknown.length} ferdighet(er) er ikke i ordboken ennå — legg dem til under «Legg til en ferdighet» hvis du vil at de skal telle.</p>` : '');
+    }
+
     async function analyzeCv() {
       const err = document.getElementById('cvErr'); err.textContent = '';
       const out = document.getElementById('cvResult');
@@ -1091,17 +1113,26 @@
       });
       const data = await res.json();
       if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'feil'; return; }
-      const det = data.detected || [];
-      if (!det.length) { out.innerHTML = '<p class="muted">Fant ingen ferdigheter i teksten.</p>'; return; }
-      const known = det.filter(d => d.known);
-      const unknown = det.filter(d => !d.known);
-      cvKnownIds = known.map(d => d.id);
-      out.innerHTML =
-        `<div style="margin-top:10px">` +
-        det.map(d => `<span class="chip ${d.known ? 'on' : ''}">${esc(d.label)}${d.known ? '' : ' (ny)'}</span>`).join('') +
-        `</div>` +
-        (known.length ? `<button onclick="addCvToProfile()">Legg ${known.length} kjente ferdigheter i profilen</button>` : '') +
-        (unknown.length ? `<p class="muted">${unknown.length} ferdighet(er) er ikke i ordboken ennå — legg dem til under «Legg til en ferdighet» hvis du vil at de skal telle.</p>` : '');
+      renderCvResult(data);
+    }
+
+    async function uploadCvFile() {
+      const err = document.getElementById('cvErr'); err.textContent = '';
+      const out = document.getElementById('cvResult');
+      const input = document.getElementById('cvFile');
+      const file = input.files && input.files[0];
+      if (!file) { err.textContent = 'Velg en PDF- eller DOCX-fil først.'; return; }
+      out.innerHTML = '<p class="muted">Leser filen …</p>';
+      const fd = new FormData();
+      fd.append('cv', file);
+      const provider = encodeURIComponent(document.getElementById('cvProvider').value);
+      let res, data;
+      try {
+        res = await fetch('/cv-file?provider=' + provider, { method: 'POST', body: fd });
+        data = await res.json();
+      } catch { out.innerHTML = ''; err.textContent = 'Kunne ikke lese filen.'; return; }
+      if (!res.ok) { out.innerHTML = ''; err.textContent = data.error || 'feil'; return; }
+      renderCvResult(data);
     }
 
     async function addCvToProfile() {
