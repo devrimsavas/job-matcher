@@ -295,6 +295,7 @@
         <a href="#" class="nav-protected" data-nav="enkelt" onclick="showView('enkelt');return false">Enkelt annonse</a>
         <a href="#" data-nav="how" onclick="showView('how');return false">Slik fungerer det</a>
         <a href="#" data-nav="om" onclick="showView('om');return false">Om</a>
+        <a href="#" class="nav-protected" data-nav="feedback" onclick="showView('feedback');return false">Tilbakemelding</a>
         <a href="#" class="nav-protected nav-admin" data-nav="admin" onclick="showView('admin');return false">Admin</a>
         <a href="#" class="login-nav-btn nav-anon" onclick="showView('login');return false">Logg inn</a>
         <span class="nav-user nav-authed" id="navUser"></span>
@@ -569,6 +570,17 @@
       <span id="deleteMsg" class="err"></span>
     </section>
 
+    <!-- Feedback -->
+    <section class="card" data-view="feedback">
+      <h2>Tilbakemelding</h2>
+      <p class="muted">Opplevde du problemer, noe som var vanskelig å bruke, eller har du forslag? Skriv det her — det hjelper meg å forbedre verktøyet. Tilbakemeldingen sendes direkte til utvikleren.</p>
+      <textarea id="feedbackText" rows="6" style="width:100%;box-sizing:border-box" placeholder="Skriv tilbakemeldingen din her …"></textarea>
+      <div style="margin-top:10px">
+        <button onclick="sendFeedback()">Send tilbakemelding</button>
+        <span id="feedbackMsg" class="muted"></span>
+      </div>
+    </section>
+
     <!-- Admin (only visible to ADMIN_EMAIL) -->
     <section class="card" data-view="admin">
       <h2>Admin</h2>
@@ -646,7 +658,7 @@
       showView(document.body.classList.contains('authed') ? 'sok' : 'landing');
     }
     // Simple tabbed views — show one group of cards at a time.
-    const PROTECTED_VIEWS = ['sok', 'lagret', 'profil', 'enkelt'];
+    const PROTECTED_VIEWS = ['sok', 'lagret', 'profil', 'enkelt', 'feedback'];
     function showView(name) {
       // Tool views require login; send guests to the login screen instead.
       if (PROTECTED_VIEWS.includes(name) && !document.body.classList.contains('authed')) name = 'login';
@@ -1137,6 +1149,19 @@
       const res = await fetch('/auth/account', { method: 'DELETE' });
       if (res.ok) { location.reload(); return; }
       document.getElementById('deleteMsg').textContent = 'Kunne ikke slette kontoen.';
+    }
+    async function sendFeedback() {
+      const t = document.getElementById('feedbackText');
+      const msg = document.getElementById('feedbackMsg');
+      const message = t.value.trim();
+      if (!message) { msg.textContent = ' Skriv noe først.'; return; }
+      msg.textContent = ' Sender …';
+      const res = await fetch('/feedback', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message })
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) { t.value = ''; msg.textContent = ' Takk! Tilbakemeldingen er sendt.'; }
+      else { msg.textContent = ' ' + (d.error || 'Kunne ikke sende.'); }
     }
     async function adminLogin() {
       const pw = document.getElementById('adminPw').value;

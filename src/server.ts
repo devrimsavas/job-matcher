@@ -17,6 +17,7 @@ import {
 } from './store.js';
 import { runAlerts, runAlertsTest } from './alerts.js';
 import { SKILLS } from './core/skills.js';
+import { sendMail } from './mailer.js';
 
 export function createServer() {
   const app = express();
@@ -169,6 +170,27 @@ export function createServer() {
   app.post('/alerts/test', async (req: Request, res: Response) => {
     try { return res.json(await runAlertsTest(uid(req))); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+
+  // --- user feedback (emailed to the admin) ---
+  const feedbackHits = new Map<string, { n: number; reset: number }>();
+  app.post('/feedback', async (req: Request, res: Response) => {
+    try {
+      const message = String(req.body?.message ?? '').trim();
+      if (!message) return res.status(400).json({ error: 'Tom tilbakemelding' });
+      if (message.length > 4000) return res.status(400).json({ error: 'Tilbakemeldingen er for lang (maks 4000 tegn).' });
+      const id = uid(req);
+      const now = Date.now();
+      const e = feedbackHits.get(id);
+      if (!e || e.reset < now) feedbackHits.set(id, { n: 1, reset: now + 60 * 60 * 1000 });
+      else if (e.n >= 5) return res.status(429).json({ error: 'For mange tilbakemeldinger akkurat nå. Prøv igjen senere.' });
+      else e.n++;
+      const admin = (process.env.ADMIN_EMAIL ?? '').trim();
+      if (!admin) return res.status(500).json({ error: 'Mottaker er ikke konfigurert' });
+      const from = (req as Request & { userEmail?: string }).userEmail ?? 'ukjent';
+      await sendMail({ to: admin, subject: `[Job Matcher] Tilbakemelding fra ${from}`, text: `Fra: ${from}\n\n${message}` });
+      return res.json({ ok: true });
+    } catch (e) { return res.status(500).json({ error: (e as Error).message }); }
   });
 
   // --- profile ---
