@@ -16,7 +16,7 @@ function fromAddress(): string {
 }
 
 /** Send an email via Resend. Returns true if sent, false if only logged (no key). Throws on API error. */
-export async function sendMail(msg: { to: string; subject: string; text: string }): Promise<boolean> {
+export async function sendMail(msg: { to: string; subject: string; text: string; html?: string }): Promise<boolean> {
   const key = apiKey();
   if (!key) {
     console.log(`[mail] no RESEND_API_KEY/SMTP_PASS set — would email ${msg.to}\n${msg.subject}\n\n${msg.text}\n`);
@@ -25,7 +25,7 @@ export async function sendMail(msg: { to: string; subject: string; text: string 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: fromAddress(), to: [msg.to], subject: msg.subject, text: msg.text }),
+    body: JSON.stringify({ from: fromAddress(), to: [msg.to], subject: msg.subject, text: msg.text, ...(msg.html ? { html: msg.html } : {}) }),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
