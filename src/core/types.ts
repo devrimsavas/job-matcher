@@ -45,6 +45,7 @@ export interface ScoredAd {
   deadline?: string;
   workType?: string;
   published?: string;
+  experience?: string;    // required-experience hint, info only (never scored)
   url: string;
   result: MatchResult;
 }

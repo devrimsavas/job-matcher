@@ -2,6 +2,7 @@ import express, { type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
 import { sessionMiddleware, registerAuthRoutes, currentUserId } from './auth.js';
 import type { DetectedSkill, ScoredAd, SkillExtractor } from './core/types.js';
+import { extractExperience } from './core/experience.js';
 import { RuleBasedExtractor } from './core/extractor.js';
 import { GeminiExtractor } from './core/geminiExtractor.js';
 import { match } from './core/matcher.js';
@@ -206,7 +207,7 @@ export function createServer() {
     if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'text is required' });
     try {
       const detected = await extractCached(pick(provider, uid(req)), text);
-      const scored: ScoredAd = { company, title, url, result: match(detected, getProfile(uid(req))) };
+      const scored: ScoredAd = { company, title, url, experience: extractExperience(text) ?? undefined, result: match(detected, getProfile(uid(req))) };
       return res.json(scored);
     } catch (e) {
       return res.status(400).json({ error: (e as Error).message });
@@ -224,6 +225,7 @@ export function createServer() {
         const detected = await extractCached(extractor, String(ad.text ?? ''));
         scored.push({
           company: ad.company ?? '', title: ad.title ?? '', url: ad.url ?? '',
+          experience: extractExperience(String(ad.text ?? '')) ?? undefined,
           result: match(detected, profile),
         });
       }
@@ -272,7 +274,7 @@ export function createServer() {
       const scored: ScoredAd[] = [];
       for (const ad of ads) {
         const detected = await extractCached(extractor, ad.text);
-        scored.push({ id: ad.id, company: ad.company, title: ad.title, location: ad.location, category: ad.category, deadline: ad.deadline, workType: ad.workType, published: ad.published, url: ad.url, result: match(detected, profile) });
+        scored.push({ id: ad.id, company: ad.company, title: ad.title, location: ad.location, category: ad.category, deadline: ad.deadline, workType: ad.workType, published: ad.published, experience: extractExperience(ad.text) ?? undefined, url: ad.url, result: match(detected, profile) });
       }
       scored.sort((a, b) => b.result.score - a.result.score);
       return res.json(scored);

@@ -1,6 +1,7 @@
 import assert from 'node:assert';
 import { RuleBasedExtractor } from '../src/core/extractor.js';
 import { match } from '../src/core/matcher.js';
+import { extractExperience } from '../src/core/experience.js';
 import type { DetectedSkill, Profile } from '../src/core/types.js';
 
 const extractor = new RuleBasedExtractor();
@@ -64,6 +65,22 @@ test('missing lists the skills the user lacks', async () => {
   const d = await extractor.extract('Must know Kotlin and Node.js.');
   const r = match(d, profile);
   assert.deepStrictEqual(r.missing.map((x) => x.id), ['kotlin']);
+});
+
+test('experience: single Norwegian year count', () => {
+  assert.strictEqual(extractExperience('Vi søker en utvikler med 3 års erfaring.'), '3 år');
+  assert.strictEqual(extractExperience('Minst 5 år relevant erfaring kreves.'), 'min. 5 år');
+});
+
+test('experience: ranges and modifiers', () => {
+  assert.strictEqual(extractExperience('3-5 års erfaring med backend.'), '3–5 år');
+  assert.strictEqual(extractExperience('Du har 3+ års erfaring.'), '3+ år');
+  assert.strictEqual(extractExperience('We need 2 to 4 years of experience.'), '2–4 år');
+});
+
+test('experience: returns null when not stated or unrelated numbers', () => {
+  assert.strictEqual(extractExperience('Stillingen er 37,5 timer per uke. Bedriften ble stiftet i 2015.'), null);
+  assert.strictEqual(extractExperience('Vi ønsker en motivert kollega.'), null);
 });
 
 (async () => {

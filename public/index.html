@@ -685,6 +685,7 @@
         const metaBits = [];
         if (a.deadline) metaBits.push(`📅 ${esc(fmtDate(a.deadline))}`);
         if (a.workType) metaBits.push(`🕒 ${esc(a.workType)}`);
+        metaBits.push(a.experience ? `🎓 ${esc(a.experience)} erfaring` : `🎓 Ikke oppgitt`);
         const titleCell = (a.url
           ? `<a href="${esc(a.url)}">${title}</a><div class="u">${esc(a.url)}</div>`
           : title)
@@ -908,6 +909,9 @@
         const bits = [];
         if (a.deadline) bits.push(`📅 ${esc(fmtDate(a.deadline))}`);
         if (a.workType) bits.push(`🕒 ${esc(a.workType)}`);
+        // Required experience is info only (never scored). Always shown, with a
+        // clear fallback when we couldn't read it from the ad text.
+        bits.push(a.experience ? `🎓 ${esc(a.experience)} erfaring` : `🎓 Ikke oppgitt`);
         return bits.length ? `<div class="loc">${bits.join(' · ')}</div>` : '';
       };
       out.innerHTML = head + hint + `<div class="tablewrap"><table>
