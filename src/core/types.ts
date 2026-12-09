@@ -79,6 +79,8 @@ export interface SavedJob {
   missing?: string[];
   matched?: string[];
   savedAt: string;
+  applied?: boolean;      // has the user applied to this job
+  appliedAt?: string;     // when they marked it applied (ISO date)
 }
 
 /** A saved filter the user can re-run (and later: get alerts for). */

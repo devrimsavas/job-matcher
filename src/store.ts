@@ -137,6 +137,10 @@ export function getSaved(userId: string = DEFAULT_USER_ID): SavedJob[] {
 
 export function addSaved(job: Partial<SavedJob>, userId: string = DEFAULT_USER_ID): SavedJob {
   if (!job || !job.id) throw new Error('saved job needs an id');
+  const db = getDb();
+  // Keep an existing applied status if this job is re-saved.
+  const prev = db.prepare('SELECT data FROM saved WHERE user_id = ? AND id = ?').get(userId, String(job.id)) as any;
+  const prevJob = prev ? (JSON.parse(prev.data) as SavedJob) : undefined;
   const clean: SavedJob = {
     id: String(job.id),
     company: job.company, title: job.title, url: job.url,
@@ -145,9 +149,11 @@ export function addSaved(job: Partial<SavedJob>, userId: string = DEFAULT_USER_I
     score: typeof job.score === 'number' ? job.score : undefined,
     missing: Array.isArray(job.missing) ? job.missing.map(String) : undefined,
     matched: Array.isArray(job.matched) ? job.matched.map(String) : undefined,
-    savedAt: new Date().toISOString(),
+    savedAt: prevJob?.savedAt ?? new Date().toISOString(),
+    applied: prevJob?.applied,
+    appliedAt: prevJob?.appliedAt,
   };
-  getDb().prepare(
+  db.prepare(
     `INSERT INTO saved (user_id, id, data, saved_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(user_id, id) DO UPDATE SET data = excluded.data, saved_at = excluded.saved_at`
   ).run(userId, clean.id, JSON.stringify(clean), clean.savedAt);
@@ -157,6 +163,17 @@ export function addSaved(job: Partial<SavedJob>, userId: string = DEFAULT_USER_I
 export function removeSaved(id: string, userId: string = DEFAULT_USER_ID): void {
   const res = getDb().prepare('DELETE FROM saved WHERE user_id = ? AND id = ?').run(userId, id);
   if (res.changes === 0) throw new Error(`saved job "${id}" not found`);
+}
+
+/** Mark a saved job as applied / not applied; stamps the date when applied. */
+export function setApplied(id: string, applied: boolean, userId: string = DEFAULT_USER_ID): SavedJob {
+  const db = getDb();
+  const row = db.prepare('SELECT data FROM saved WHERE user_id = ? AND id = ?').get(userId, id) as any;
+  if (!row) throw new Error(`saved job "${id}" not found`);
+  const cur = JSON.parse(row.data) as SavedJob;
+  const next: SavedJob = { ...cur, applied, appliedAt: applied ? new Date().toISOString() : undefined };
+  db.prepare('UPDATE saved SET data = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(next), userId, id);
+  return next;
 }
 
 // --- saved searches ---

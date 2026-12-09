@@ -215,6 +215,9 @@
     .btn-varsel:hover { filter:brightness(1.08); }
     .btn-saveall { background:#16a34a; color:#fff; border:none; padding:9px 16px; border-radius:8px; font-weight:700; cursor:pointer; }
     .btn-saveall:hover { filter:brightness(1.08); }
+    .btn-apply { background:transparent; color:var(--text); border:1px solid var(--accent); padding:6px 12px; border-radius:8px; cursor:pointer; white-space:nowrap; }
+    .btn-apply:hover { background:color-mix(in srgb, var(--accent) 14%, transparent); }
+    .applied-badge { display:inline-block; background:#16a34a; color:#fff; padding:3px 9px; border-radius:999px; font-size:.82rem; font-weight:700; white-space:nowrap; }
     .cv-upload { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:6px 0; }
     .cv-upload input[type=file] { flex:1; min-width:180px; }
     /* no-skills warning banner */
@@ -1031,12 +1034,15 @@
       const el = document.getElementById('savedList');
       if (!list.length) { el.innerHTML = '<p class="muted">Ingen lagrede stillinger ennå. Trykk «☆ Lagre jobb» på en jobb i resultatlisten under <b>Søk</b>.</p>'; return; }
       el.innerHTML = `<div class="tablewrap"><table>
-        <tr><th>Poeng</th><th>Arbeidsgiver</th><th>Tittel</th><th>Mangler</th><th></th></tr>
+        <tr><th>Poeng</th><th>Arbeidsgiver</th><th>Tittel</th><th>Mangler</th><th>Status</th><th></th></tr>
         ${list.map(s => `<tr>
           <td><b>${s.score != null ? s.score + '%' : '—'}</b></td>
           <td>${esc(s.company) || '—'}${s.location ? `<div class="loc">📍 ${esc(s.location)}</div>` : ''}</td>
           <td>${s.url ? `<a href="${esc(s.url)}" target="_blank">${esc(s.title) || '—'}</a>` : (esc(s.title) || '—')}${s.deadline ? `<div class="loc">📅 ${esc(fmtDate(s.deadline))}</div>` : ''}</td>
           <td class="missing">${(s.missing && s.missing.length) ? s.missing.map(esc).join(', ') : '—'}</td>
+          <td>${s.applied
+            ? `<span class="applied-badge">✓ Søkt${s.appliedAt ? ' ' + esc(fmtDate(s.appliedAt)) : ''}</span><div><button class="save-btn" onclick="markApplied('${esc(s.id)}', false)">Angre</button></div>`
+            : `<button class="btn-apply" onclick="markApplied('${esc(s.id)}', true)">Marker som søkt</button>`}</td>
           <td><button class="save-btn" onclick="unsaveJob('${esc(s.id)}')">Fjern</button></td>
         </tr>`).join('')}
       </table></div>`;
@@ -1057,6 +1063,14 @@
       savedIds.add(id);
       await loadSaved();
       renderRanked();
+    }
+
+    async function markApplied(id, applied) {
+      await fetch('/saved/' + encodeURIComponent(id) + '/applied', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ applied })
+      });
+      await loadSaved();
     }
 
     async function unsaveJob(id) {

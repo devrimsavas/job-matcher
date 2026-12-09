@@ -14,7 +14,7 @@ import { dedupe } from './sources/dedupe.js';
 import { cacheGet, cacheKey, cacheSet } from './cache.js';
 import {
   getSkills, getProfile, addSkill, updateSkill, deleteSkill, setProfile,
-  getSaved, addSaved, removeSaved,
+  getSaved, addSaved, removeSaved, setApplied,
   getSearches, addSearch, removeSearch, updateSearch,
   getSettings, setSettings,
 } from './store.js';
@@ -148,6 +148,11 @@ export function createServer() {
   });
   app.delete('/saved/:id', (req: Request, res: Response) => {
     try { removeSaved(String(req.params.id), uid(req)); return res.status(204).end(); }
+    catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  });
+  // Mark a saved job as applied / not applied.
+  app.patch('/saved/:id/applied', (req: Request, res: Response) => {
+    try { return res.json(setApplied(String(req.params.id), !!(req.body?.applied), uid(req))); }
     catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   });
 
