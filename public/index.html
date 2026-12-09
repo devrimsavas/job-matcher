@@ -218,6 +218,9 @@
     .btn-apply { background:transparent; color:var(--text); border:1px solid var(--accent); padding:6px 12px; border-radius:8px; cursor:pointer; white-space:nowrap; }
     .btn-apply:hover { background:color-mix(in srgb, var(--accent) 14%, transparent); }
     .applied-badge { display:inline-block; background:#16a34a; color:#fff; padding:3px 9px; border-radius:999px; font-size:.82rem; font-weight:700; white-space:nowrap; }
+    .saved-controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 14px; }
+    .saved-controls input, .saved-controls select { padding:8px 10px; }
+    .saved-controls input { flex:1; min-width:200px; }
     .cv-upload { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:6px 0; }
     .cv-upload input[type=file] { flex:1; min-width:180px; }
     /* no-skills warning banner */
@@ -455,6 +458,21 @@
     <section class="card" id="saved" data-view="lagret">
       <h2>Lagrede stillinger</h2>
       <p class="muted" style="margin:0 0 12px">Jobbene du har lagret med ☆ fra resultatlisten. Dette er bare en liste — varsler styres under «Varsler» nedenfor.</p>
+      <div id="savedControls" class="saved-controls" style="display:none">
+        <input id="savedFilter" type="text" placeholder="Filtrer på arbeidsgiver eller tittel …" oninput="applySavedView()">
+        <select id="savedSort" onchange="applySavedView()" title="Sorter">
+          <option value="score">Poeng (høy → lav)</option>
+          <option value="company">Arbeidsgiver (A → Å)</option>
+          <option value="deadline">Frist (nærmest)</option>
+          <option value="saved">Lagret (nyeste)</option>
+          <option value="status">Status (ikke søkt først)</option>
+        </select>
+        <select id="savedStatus" onchange="applySavedView()" title="Status">
+          <option value="all">Alle</option>
+          <option value="unapplied">Ikke søkt</option>
+          <option value="applied">Søkt</option>
+        </select>
+      </div>
       <div id="savedList"></div>
     </section>
 
@@ -1024,15 +1042,44 @@
       st.textContent = ` ${r.checked} søk med varsel · ${r.hits} treff · ${how}`;
     }
 
+    let savedCache = [];
     async function loadSaved() {
-      const list = await (await fetch('/saved')).json();
-      savedIds = new Set(list.map(s => s.id));
-      renderSaved(list);
+      savedCache = await (await fetch('/saved')).json();
+      savedIds = new Set(savedCache.map(s => s.id));
+      applySavedView();
+    }
+
+    function applySavedView() {
+      const el = document.getElementById('savedList');
+      const controls = document.getElementById('savedControls');
+      if (!savedCache.length) {
+        controls.style.display = 'none';
+        el.innerHTML = '<p class="muted">Ingen lagrede stillinger ennå. Trykk «☆ Lagre jobb» på en jobb i resultatlisten under <b>Søk</b>.</p>';
+        return;
+      }
+      controls.style.display = 'flex';
+      const q = (document.getElementById('savedFilter').value || '').trim().toLowerCase();
+      const statusF = document.getElementById('savedStatus').value;
+      const sortBy = document.getElementById('savedSort').value;
+      let rows = savedCache.filter(s => {
+        if (statusF === 'applied' && !s.applied) return false;
+        if (statusF === 'unapplied' && s.applied) return false;
+        if (q && !((s.company || '').toLowerCase().includes(q) || (s.title || '').toLowerCase().includes(q))) return false;
+        return true;
+      });
+      rows.sort((a, b) => {
+        if (sortBy === 'company') return (a.company || '').localeCompare(b.company || '', 'nb');
+        if (sortBy === 'deadline') return (Date.parse(a.deadline) || Infinity) - (Date.parse(b.deadline) || Infinity);
+        if (sortBy === 'saved') return (Date.parse(b.savedAt) || 0) - (Date.parse(a.savedAt) || 0);
+        if (sortBy === 'status') return (a.applied ? 1 : 0) - (b.applied ? 1 : 0);
+        return (b.score ?? -1) - (a.score ?? -1); // default: poeng høy → lav
+      });
+      if (!rows.length) { el.innerHTML = '<p class="muted">Ingen treff med dette filteret.</p>'; return; }
+      renderSaved(rows);
     }
 
     function renderSaved(list) {
       const el = document.getElementById('savedList');
-      if (!list.length) { el.innerHTML = '<p class="muted">Ingen lagrede stillinger ennå. Trykk «☆ Lagre jobb» på en jobb i resultatlisten under <b>Søk</b>.</p>'; return; }
       el.innerHTML = `<div class="tablewrap"><table>
         <tr><th>Poeng</th><th>Arbeidsgiver</th><th>Tittel</th><th>Mangler</th><th>Status</th><th></th></tr>
         ${list.map(s => `<tr>
